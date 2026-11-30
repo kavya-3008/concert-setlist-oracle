@@ -30,6 +30,7 @@ python3 -m pytest
 | Recency + linear trend | 75% | 77% |
 | Recency + carry-over (k=3) | 75% | 80% |
 | Multi-timescale ensemble | 75% | 76% |
+| Learned stacker (logistic) | 74% | 77% |
 
 Recency helps because songs enter and leave rotation. Markov ordering hurts here since mid-set order is random in this data: a reminder to test on real tours before trusting a fancier model.
 
@@ -116,6 +117,20 @@ The recency decay is a guess about drift speed. `EnsembleModel` hedges it by ave
 | Ensemble (0.6, 1.0) | 74.9% | 76.7% | 0.2037 |
 
 Negative result: no gain. Paired bootstrap against recency 0.85 on song overlap: default ensemble -0.2 points (95% interval -1.7 to +1.3), the (0.5, 0.7, 0.9) ensemble +0.1 (-1.9 to +2.4). Brier is slightly worse for every ensemble (0.2015 to 0.2075 vs 0.1987), because averaging in fast decays makes probabilities noisier. The ensemble simply lands between its members, so it is a hedge against a badly chosen decay, not an improvement over a decent one. Kept as an informative baseline with unit tests.
+
+### Learned stacker (logistic regression)
+
+The ensemble averages decays with fixed equal weights. `StackedModel` instead *learns* how to combine them: a pure-Python L2 logistic regression over per-song features (recency probability at decays 0.5, 0.85 and 1.0, plus a capped gap since the song last played). Training examples come only from the history (for each earlier show j, features from shows before j, label = played at j), so there is no leakage. Backtest (31 shows), songs recovered / order accuracy / Brier:
+
+| Model | Songs recovered | Order accuracy | Brier |
+|---|---|---|---|
+| Recency (decay 0.85) | 75.5% | 76.5% | 0.1987 |
+| Learned stacker, L2=1 (default) | 74.0% | 76.8% | 0.1999 |
+| Learned stacker, L2=0.1 | 73.7% | 77.8% | n/a |
+| Learned stacker, L2=10 | 75.0% | 76.6% | n/a |
+| Learned stacker, L2=100 | 74.9% | 77.3% | n/a |
+
+Negative result: no gain. Paired bootstrap against recency 0.85 on song overlap: -1.5 points (95% interval -3.5 to +0.4, includes 0). Brier is marginally worse (0.1999 vs 0.1987). Stronger regularisation moves it toward recency, as expected, but never past it. The stacker only has 5 to ~35 training shows to learn from and the labels are mostly coin flips, so the learned weights add variance rather than signal. The L2 sweep was run after seeing results and is for information only. Kept as an informative baseline with unit tests; it is the natural thing to retry on a longer real tour.
 
 ### Is any gain real? Paired bootstrap
 
@@ -218,6 +233,7 @@ This changes no predictions, so there is nothing to backtest: it is a presentati
 - [x] Paired-bootstrap significance of every model vs recency (only recency > frequency is reliable; shown on the site)
 - [x] Expected-F1 set-size selection, no length forecast needed (+3.8 F1 points over the decayed-length pipeline, interval excludes 0; shown on the site)
 - [x] Multi-timescale ensemble of recency models (ties recency on overlap, slightly worse Brier on synthetic data; shown on the site)
+- [x] Learned logistic-regression stacker over recency features (loses slightly to recency on synthetic data; shown on the site)
 - [ ] Small web UI
 
 ## Config
