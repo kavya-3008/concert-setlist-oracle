@@ -186,6 +186,17 @@ Rather than forecast a length, `oracle/decision.py` ranks songs by recency proba
 
 Result: a real gain on F1. Paired bootstrap against the decayed-length pipeline on per-show F1: +3.8 points, 95% interval +1.0 to +6.4 (excludes 0). The rule deliberately over-predicts by about 2.6 songs, trading precision for recall, which F1 rewards; if you want the exact-length "songs recovered" metric, or care more about precision, it is not the better choice. Caveats: synthetic tour, threshold 0.4 was close to the optimum (so the benefit is mostly "include coin-flip songs"), and the bootstrap treats shows as independent.
 
+### Expected-F1 sizing on recalibrated probabilities
+
+Expected-F1 sizing assumes the probabilities are honest, and the calibration section shows they are not. `oracle/calibrated_size.py` re-runs the sizing rule on isotonic-recalibrated probabilities, fitting the calibrator on earlier held-out folds only (3-fold warm-up, 28 shows scored) and comparing against raw-probability sizing on the identical folds.
+
+| Probabilities used for sizing | F1 | Avg size bias (songs) |
+|---|---|---|
+| Raw recency | 79.0% | +2.7 |
+| Isotonic-recalibrated | 79.4% | +3.6 |
+
+Negative result: a tie. Paired bootstrap on per-show F1: +0.4 points, 95% interval -1.2 to +1.9 (includes 0). Recalibration also pushes the chosen set larger (+3.6 songs over the true length versus +2.7), because it lifts rare songs toward their true rate. With under 30 shows the calibrator is itself noisy, so this is undecided rather than disproven; worth retrying on a long real tour. Kept with unit tests (including a no-leakage check).
+
 ### Surprise candidates, backtested
 
 The "surprise candidates" feature (rotating songs that are "due") had never been evaluated. `oracle/surprise.py` scores any ranking rule by precision@k: of the k rotating songs (play rate 5-50%) it names before a show, how many were actually played, versus the base rate of a random pick from the same pool. Backtest, 31 shows, k=5 (k=3 in brackets):
@@ -234,6 +245,7 @@ This changes no predictions, so there is nothing to backtest: it is a presentati
 - [x] Expected-F1 set-size selection, no length forecast needed (+3.8 F1 points over the decayed-length pipeline, interval excludes 0; shown on the site)
 - [x] Multi-timescale ensemble of recency models (ties recency on overlap, slightly worse Brier on synthetic data; shown on the site)
 - [x] Learned logistic-regression stacker over recency features (loses slightly to recency on synthetic data; shown on the site)
+- [x] Expected-F1 sizing on isotonic-recalibrated probabilities (ties raw sizing, +0.4 F1 points, interval includes 0; shown on the site)
 - [ ] Small web UI
 
 ## Config
