@@ -1,0 +1,49 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from oracle.data import load_shows
+from oracle.model import SetlistModel
+from oracle.multitour import compare_across_tours, tour_scores
+from oracle.recency import RecencyModel
+from oracle.synth import generate_tour
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_seed_11_reproduces_sample_file():
+    assert generate_tour(seed=11) == load_shows(ROOT / "data/sample_tour.json")
+
+
+def test_seeds_differ_and_are_deterministic():
+    assert generate_tour(seed=1) == generate_tour(seed=1)
+    assert generate_tour(seed=1) != generate_tour(seed=2)
+
+
+def test_length_and_bad_args():
+    assert len(generate_tour(seed=3, n_shows=20)) == 20
+    with pytest.raises(ValueError):
+        generate_tour(n_shows=1)
+
+
+def test_no_drift_means_no_phase_in():
+    # with drift=0 late songs keep a flat 15% rate instead of ramping to 85%
+    last = generate_tour(seed=5, n_shows=200, drift=0.0)[-50:]
+    rate = sum("Velvet Alarm" in s.songs for s in last) / len(last)
+    assert rate < 0.4
+
+
+def test_scores_are_paired_per_tour():
+    sc = tour_scores({"f": SetlistModel, "r": RecencyModel}, seeds=[1, 2, 3], n_shows=20)
+    assert len(sc["f"]) == len(sc["r"]) == 3
+    assert all(0 <= x <= 1 for x in sc["f"] + sc["r"])
+
+
+def test_compare_detects_clear_gap_and_ties():
+    scores = {"ref": [0.5, 0.5, 0.5, 0.5], "better": [0.6, 0.62, 0.58, 0.61], "same": [0.5, 0.5, 0.5, 0.5]}
+    r = compare_across_tours(scores, "ref", n_boot=500)
+    assert r["better"]["significant"] and r["better"]["win_rate"] == 1.0
+    assert r["same"]["diff"] == 0 and not r["same"]["significant"]
+    with pytest.raises(KeyError):
+        compare_across_tours(scores, "nope")
