@@ -1,0 +1,42 @@
+"""Do the single-tour findings hold up across many independent synthetic tours?
+
+One 36-show tour gives ~31 folds and intervals of about +/-2-3 points, so most model comparisons are
+undecided. Here each model is backtested on many generated tours and compared to a reference per tour
+(paired on identical folds); the interval resamples whole tours, which are independent by construction.
+"""
+from __future__ import annotations
+
+import random
+
+from .significance import per_show_overlaps
+from .synth import generate_tour
+
+
+def tour_scores(factories: dict, seeds, n_shows: int = 36, drift: float = 0.7, min_history: int = 5) -> dict[str, list[float]]:
+    """Mean overlap per tour for each model; index i of every list is the same tour."""
+    out: dict[str, list[float]] = {name: [] for name in factories}
+    for seed in seeds:
+        shows = generate_tour(seed=seed, n_shows=n_shows, drift=drift)
+        for name, make in factories.items():
+            s = per_show_overlaps(shows, make, min_history)
+            out[name].append(sum(s) / len(s))
+    return out
+
+
+def compare_across_tours(scores: dict[str, list[float]], reference: str, n_boot: int = 2000, seed: int = 0) -> dict[str, dict[str, float]]:
+    """Per model: mean paired difference vs reference (fraction), bootstrap 95% interval over tours, win rate."""
+    if reference not in scores:
+        raise KeyError(reference)
+    ref = scores[reference]
+    out = {}
+    for name, s in scores.items():
+        if name == reference:
+            continue
+        diffs = [a - b for a, b in zip(s, ref)]
+        n = len(diffs)
+        rng = random.Random(seed)
+        means = sorted(sum(diffs[rng.randrange(n)] for _ in range(n)) / n for _ in range(n_boot))
+        lo, hi = means[int(0.025 * n_boot)], means[min(n_boot - 1, int(0.975 * n_boot))]
+        out[name] = {"diff": sum(diffs) / n, "lo": lo, "hi": hi, "significant": lo > 0 or hi < 0,
+                     "win_rate": sum(d > 0 for d in diffs) / n, "n_tours": n}
+    return out

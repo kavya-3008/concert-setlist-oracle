@@ -148,6 +148,22 @@ Several sections above call differences "within noise" by eye. `oracle/significa
 
 Finding: the one reliable result is that recency beats plain frequency (about 2.8 points). Nothing else is distinguishable from recency, so the earlier "ties" and small losses are honestly undecided rather than established; with 31 shows an interval is roughly plus or minus 2 to 3 points, so only effects larger than that can be detected. Caveat: the interval treats shows as independent, but neighbouring shows share rotation state, so it is likely a little too narrow.
 
+### Robustness across 40 synthetic tours
+
+Every comparison above rests on one 36-show tour, where intervals are about plus or minus 2 to 3 points. `oracle/synth.py` now holds the tour generator (seed 11 reproduces `data/sample_tour.json` exactly; other seeds, lengths and drift strengths give independent fictional tours) and `oracle/multitour.py` backtests each model on many of them. Each model is paired with recency tour by tour, and the 95% interval resamples whole tours (independent by construction, so it avoids the shows-are-independent caveat). 40 tours (seeds 100-139), 36 shows each, difference in mean song overlap in points (model minus recency), and how many tours the model beat recency on:
+
+| Model vs recency | Drift 0.7 (as the sample tour) | Tours won | No drift (drift 0) | Tours won |
+|---|---|---|---|---|
+| Frequency | -3.79 (-4.21 to -3.35) | 0% | -1.09 (-1.44 to -0.68) | 20% |
+| Recency + city (k=3) | -1.74 (-2.07 to -1.39) | 5% | -0.76 (-1.08 to -0.44) | 25% |
+| Auto-tuned decay | -0.61 (-0.93 to -0.28) | 22% | -0.26 (-0.50 to -0.01) | 40% |
+| Linear trend | -0.39 (-0.73 to -0.07) | 32% | -0.57 (-0.78 to -0.36) | 15% |
+| Carry-over (k=3) | -0.53 (-0.89 to -0.17) | 28% | +0.45 (+0.19 to +0.76) | 57% |
+| Multi-timescale ensemble | -0.24 (-0.45 to -0.02) | 35% | +0.06 (-0.15 to +0.26) | 50% |
+| Learned stacker | -0.66 (-0.95 to -0.40) | 25% | -0.15 (-0.38 to +0.09) | 38% |
+
+Finding: with 40 tours the single-tour "ties" resolve. With drift, every alternative is reliably, if slightly, worse than plain recency (0.2 to 0.7 points for the recency variants, 1.7 for the city model, 3.8 for frequency); recency (mean overlap 75.1%) is the best model in this family, and the earlier reading that the ensemble and tuner were "ties" was too generous, they cost a little. With no drift, recency still wins or ties except carry-over, which gains 0.45 points. That is plausible, since each synthetic show draws 5 of 7 staples without replacement and so staples are mildly anti-correlated night to night, but it was found by looking at 14 intervals and is small, so treat it as a hypothesis to test on real tours, not a result. All of this describes the synthetic generator; none of it shows how the models behave on real concerts. The drift-0 column is only in this README (the site shows the drift-0.7 comparison).
+
 ### Error analysis
 
 `error_analysis` splits backtest misses into *unreachable* (song never played earlier in the tour, so no history-based model can name it) and *reachable* (seen before, but left out of the prediction), and lists the most-missed and most-wrongly-picked songs. On the synthetic tour (31 shows scored, overlap pooled over all played songs rather than averaged per show, so it differs slightly from the tables above):
@@ -246,6 +262,7 @@ This changes no predictions, so there is nothing to backtest: it is a presentati
 - [x] Multi-timescale ensemble of recency models (ties recency on overlap, slightly worse Brier on synthetic data; shown on the site)
 - [x] Learned logistic-regression stacker over recency features (loses slightly to recency on synthetic data; shown on the site)
 - [x] Expected-F1 sizing on isotonic-recalibrated probabilities (ties raw sizing, +0.4 F1 points, interval includes 0; shown on the site)
+- [x] Multi-tour robustness study: every model vs recency on 40 independent synthetic tours, with and without drift (alternatives are reliably slightly worse with drift; shown on the site)
 - [ ] Small web UI
 
 ## Config
