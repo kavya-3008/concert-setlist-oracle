@@ -40,3 +40,20 @@ def compare_across_tours(scores: dict[str, list[float]], reference: str, n_boot:
         out[name] = {"diff": sum(diffs) / n, "lo": lo, "hi": hi, "significant": lo > 0 or hi < 0,
                      "win_rate": sum(d > 0 for d in diffs) / n, "n_tours": n}
     return out
+
+
+def sizing_scores(size_fns: dict, seeds, n_shows: int = 36, drift: float = 0.7, min_history: int = 5) -> dict[str, list[float]]:
+    """Mean F1 per tour for each set-size rule (no true length used); index i is the same tour.
+
+    Each size_fn takes (history, fitted RecencyModel) and returns how many songs to predict.
+    Pair the result with compare_across_tours to test a rule against a reference rule.
+    """
+    from .decision import per_show_f1
+
+    out: dict[str, list[float]] = {name: [] for name in size_fns}
+    for seed in seeds:
+        shows = generate_tour(seed=seed, n_shows=n_shows, drift=drift)
+        for name, fn in size_fns.items():
+            s = per_show_f1(shows, fn, min_history)
+            out[name].append(sum(s) / len(s))
+    return out
