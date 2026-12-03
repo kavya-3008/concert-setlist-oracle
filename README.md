@@ -202,6 +202,18 @@ Rather than forecast a length, `oracle/decision.py` ranks songs by recency proba
 
 Result: a real gain on F1. Paired bootstrap against the decayed-length pipeline on per-show F1: +3.8 points, 95% interval +1.0 to +6.4 (excludes 0). The rule deliberately over-predicts by about 2.6 songs, trading precision for recall, which F1 rewards; if you want the exact-length "songs recovered" metric, or care more about precision, it is not the better choice. Caveats: synthetic tour, threshold 0.4 was close to the optimum (so the benefit is mostly "include coin-flip songs"), and the bootstrap treats shows as independent.
 
+### Does expected-F1 sizing hold on 40 tours?
+
+The +3.8 F1 gain above came from one 36-show tour. `sizing_scores` in `oracle/multitour.py` re-runs the comparison on the same 40 synthetic tours (seeds 100-139) as the robustness study, pairing each size rule with the decayed-length pipeline tour by tour; the interval resamples whole tours. F1 difference in points (rule minus decayed-length pipeline), and tours won:
+
+| Size rule | Drift 0.7 | Tours won | No drift | Tours won |
+|---|---|---|---|---|
+| Expected-F1 optimal | +5.18 (+4.76 to +5.62) | 100% | +3.08 (+2.61 to +3.55) | 100% |
+| Threshold 0.4 | +5.10 (+4.68 to +5.53) | 100% | +3.04 (+2.58 to +3.52) | 100% |
+| Threshold 0.5 | +3.03 (+2.60 to +3.44) | 100% | +1.97 (+1.49 to +2.45) | 88% |
+
+Mean F1 with drift: decayed-length pipeline 74.0%, expected-F1 79.2%, threshold 0.4 79.1%, threshold 0.5 77.1%. Finding: the gain is real and larger than the single-tour estimate (+5.2 vs +3.8 points); it wins on every one of the 40 tours with or without drift. Expected-F1 is essentially tied with a fixed 0.4 threshold, so the benefit comes from deliberately over-predicting (recall is worth more than precision under F1), not from the optimisation itself. Caveats: all synthetic, the decayed-length baseline rounds a mean length and is not the strongest possible length forecaster, and the thresholds were chosen after seeing the single-tour result.
+
 ### Expected-F1 sizing on recalibrated probabilities
 
 Expected-F1 sizing assumes the probabilities are honest, and the calibration section shows they are not. `oracle/calibrated_size.py` re-runs the sizing rule on isotonic-recalibrated probabilities, fitting the calibrator on earlier held-out folds only (3-fold warm-up, 28 shows scored) and comparing against raw-probability sizing on the identical folds.
@@ -263,6 +275,7 @@ This changes no predictions, so there is nothing to backtest: it is a presentati
 - [x] Learned logistic-regression stacker over recency features (loses slightly to recency on synthetic data; shown on the site)
 - [x] Expected-F1 sizing on isotonic-recalibrated probabilities (ties raw sizing, +0.4 F1 points, interval includes 0; shown on the site)
 - [x] Multi-tour robustness study: every model vs recency on 40 independent synthetic tours, with and without drift (alternatives are reliably slightly worse with drift; shown on the site)
+- [x] Multi-tour check of expected-F1 sizing: +5.2 F1 points over the decayed-length pipeline with drift, +3.1 without, winning on all 40 tours (shown on the site)
 - [ ] Small web UI
 
 ## Config

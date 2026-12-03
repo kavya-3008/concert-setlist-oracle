@@ -47,3 +47,23 @@ def test_compare_detects_clear_gap_and_ties():
     assert r["same"]["diff"] == 0 and not r["same"]["significant"]
     with pytest.raises(KeyError):
         compare_across_tours(scores, "nope")
+
+
+def test_sizing_scores_paired_and_bounded():
+    from oracle.decision import expected_f1_size
+    from oracle.length import decayed_length
+    from oracle.multitour import sizing_scores
+
+    fns = {"ef1": lambda h, m: expected_f1_size(m.prob), "len": lambda h, m: round(decayed_length(h))}
+    sc = sizing_scores(fns, seeds=[1, 2, 3], n_shows=20)
+    assert len(sc["ef1"]) == len(sc["len"]) == 3
+    assert all(0 <= x <= 1 for x in sc["ef1"] + sc["len"])
+    cmp = compare_across_tours(sc, "len", n_boot=200)
+    assert cmp["ef1"]["n_tours"] == 3
+
+
+def test_sizing_scores_deterministic():
+    from oracle.multitour import sizing_scores
+
+    fn = {"k5": lambda h, m: 5}
+    assert sizing_scores(fn, [4], n_shows=15) == sizing_scores(fn, [4], n_shows=15)
