@@ -17,7 +17,7 @@ from oracle.evaluate import compare
 from oracle.length import LENGTH_FORECASTERS, length_backtest
 from oracle.markov import MarkovModel
 from oracle.model import SetlistModel
-from oracle.multitour import compare_across_tours, sizing_scores, tour_scores
+from oracle.multitour import compare_across_tours, sizing_scores, surprise_lifts, tour_scores
 from oracle.recency import RecencyModel
 from oracle.significance import compare_to_reference
 from oracle.slots import SlotModel
@@ -56,6 +56,8 @@ cmp_rows = ''.join(f"<tr><td>{escape(n)}</td><td>{r['overlap']:.0%}</td><td>{r['
 rel_rows = ''.join(f"<tr><td>{b['bin']}</td><td>{b['predicted']:.0%}</td><td>{b['observed']:.0%}</td><td>{b['n']}</td></tr>" for b in rel)
 
 setlist = "".join(f"<li>{escape(s)}</li>" for s in model.predict())
+_sl = compare_across_tours(surprise_lifts(RANKERS, range(100, 140)), 'Random pick')
+sl_rows = ''.join(f"<tr><td>{escape(n)}</td><td>{r['diff']*100:+.2f} ({r['lo']*100:+.2f} to {r['hi']*100:+.2f})</td><td>{r['win_rate']:.0%}</td></tr>" for n, r in _sl.items())
 surprise = "".join(f"<li>{escape(s)}</li>" for s in recency_ranking(shows, 0.05, 0.5)[:5])
 sur_rows = ''.join(f"<tr><td>{escape(n)}</td><td>{r['precision']:.0%}</td><td>{r['base_rate']:.0%}</td></tr>" for n, r in ((n, surprise_backtest(shows, f)) for n, f in RANKERS.items()))
 why_rows = ''.join(f"<tr><td>{escape(e.song)}</td><td>{e.probability:.0%}</td><td>{escape(TemplateExplainer().explain(e).split(': ', 1)[1])}</td></tr>" for e in gather_evidence(shows, model.predict()))
@@ -100,7 +102,9 @@ a{{color:var(--acc)}}.note{{color:var(--mut);font-size:.88rem}}</style></head><b
 <h2>Where do the misses come from?</h2><div class="card"><p style="margin-top:0">The recency model recovers {ea['overlap']:.0%} of played songs (pooled over {ea['shows_scored']} shows). Only songs never played earlier are out of reach, and that caps recovery at {ea['ceiling']:.0%}; just {ea['unreachable_share']:.0%} of misses are of that kind. The rest are rotation errors: songs it knew about but left out.</p>
 <div class="grid"><div><table><tr><th>Most often missed</th><th>Shows</th></tr>{miss_rows}</table></div><div><table><tr><th>Most often wrongly picked</th><th>Shows</th></tr>{spur_rows}</table></div></div></div>
 <h2>Do the surprise picks land?</h2><div class="card"><table><tr><th>Ranking rule</th><th>Top-5 actually played</th><th>Random rotating song</th></tr>{sur_rows}</table>
-<p class="note">Each rule picks 5 rotating songs per show from earlier shows only. The old "due" rule did not beat a random pick; ranking by recent play probability did, by a few points on 31 synthetic shows. The list above uses that rule.</p></div>
+<p class="note">Each rule picks 5 rotating songs per show from earlier shows only. The old "due" rule did not beat a random pick; ranking by recent play probability did, by a few points on 31 synthetic shows. The list above uses that rule.</p>
+<table><tr><th>Across 40 synthetic tours</th><th>Lift over random, points (95% interval)</th><th>Tours won</th></tr>{sl_rows}</table>
+<p class="note">Same comparison repeated on 40 independent tours (top-5 precision minus the random-pick base rate): the recency rule's edge holds up, the "due" rule is reliably worse than random.</p></div>
 <h2>Are the probabilities honest?</h2><div class="card"><table><tr><th>Predicted bin</th><th>Avg predicted</th><th>Actually played</th><th>Cases</th></tr>{rel_rows}</table>
 <p class="note">Brier score: {br:.3f} (lower is better). Well-calibrated means the two percentage columns match. Isotonic recalibration (fit only on earlier shows) moves Brier from {br_raw:.4f} to {br_cal:.4f} on the same cases after a 3-fold warm-up: a small gain on this synthetic tour.</p></div>
 <h2>Every song</h2><div class="card"><table><tr><th>Song</th><th>Play rate</th><th></th><th>Set position</th></tr>{rows}</table>
