@@ -57,3 +57,22 @@ def sizing_scores(size_fns: dict, seeds, n_shows: int = 36, drift: float = 0.7, 
             s = per_show_f1(shows, fn, min_history)
             out[name].append(sum(s) / len(s))
     return out
+
+
+def surprise_lifts(rankers: dict, seeds, n_shows: int = 36, drift: float = 0.7, k: int = 5) -> dict[str, list[float]]:
+    """Per tour, each surprise ranker's precision@k minus the random-pick base rate (fraction).
+
+    A "Random pick" series of zeros is included as the reference, so compare_across_tours(..., "Random pick")
+    tests whether a rule beats picking a rotating song at random. Index i is the same tour for every rule.
+    """
+    from .surprise import surprise_backtest
+
+    out: dict[str, list[float]] = {name: [] for name in rankers}
+    out["Random pick"] = []
+    for seed in seeds:
+        shows = generate_tour(seed=seed, n_shows=n_shows, drift=drift)
+        for name, fn in rankers.items():
+            r = surprise_backtest(shows, fn, k=k)
+            out[name].append(r["precision"] - r["base_rate"])
+        out["Random pick"].append(0.0)
+    return out

@@ -237,6 +237,18 @@ The "surprise candidates" feature (rotating songs that are "due") had never been
 
 Finding: the original "due" heuristic is slightly worse than picking at random, and a gap-based rule is no better. In this synthetic tour songs are phased in and out rather than on a cycle, so being absent signals that a song is leaving, not that it is overdue. Ranking by recency probability beats the base rate by about 6.5 points at both k. That is only 155 picks, so the standard error is roughly 4 points: suggestive, not conclusive. The site now lists surprise candidates by the recency rule; `SetlistModel.surprise_candidates` is left unchanged for comparison.
 
+### Do the surprise picks hold up on 40 tours?
+
+The 6.5-point edge above rested on 155 picks from one tour. `surprise_lifts` in `oracle/multitour.py` repeats the backtest on the 40 synthetic tours (seeds 100-139), scoring each rule as top-5 precision minus that tour's random-pick base rate; the interval resamples whole tours. Lift over random in points (95% interval), and tours won:
+
+| Ranking rule | Drift 0.7 | Tours won | No drift | Tours won |
+|---|---|---|---|---|
+| Due heuristic (old default) | -1.35 (-2.24 to -0.50) | 35% | -6.48 (-6.98 to -6.04) | 0% |
+| Longest gap | -0.30 (-0.96 to +0.34) | 48% | -6.37 (-6.88 to -5.86) | 0% |
+| Recency probability | +3.76 (+3.11 to +4.39) | 100% | +3.82 (+3.33 to +4.36) | 100% |
+
+Finding: the suggestive single-tour result is confirmed, and it is smaller than first measured (+3.8 points, not +6.5). Recency-probability ranking beats a random rotating pick on all 40 tours, with or without drift. The old "due" rule is reliably worse than random (slightly with drift, badly without), and longest-gap is no better than random with drift and badly worse without. The lesson is that "absent for a while" signals a song is leaving rotation, not that it is overdue, at least in this generator. Caveat: synthetic tours only; a real band with a genuine rotation cycle could reverse this. `SetlistModel.surprise_candidates` is still unchanged.
+
 ### Explanations ("why this song?")
 
 `oracle/explain.py` gathers per-pick evidence from the shows (play count, recent appearances, shows since last played, recency-weighted probability) and renders it as a sentence. `TemplateExplainer` works offline and is what the site uses. `GeminiExplainer` asks an LLM to rephrase the same facts, takes an injectable `generate` callable, and falls back to the template when there is no `GEMINI_API_KEY` or the call fails. Because the numbers come from code, not from the model, an explanation cannot invent statistics.
@@ -276,6 +288,7 @@ This changes no predictions, so there is nothing to backtest: it is a presentati
 - [x] Expected-F1 sizing on isotonic-recalibrated probabilities (ties raw sizing, +0.4 F1 points, interval includes 0; shown on the site)
 - [x] Multi-tour robustness study: every model vs recency on 40 independent synthetic tours, with and without drift (alternatives are reliably slightly worse with drift; shown on the site)
 - [x] Multi-tour check of expected-F1 sizing: +5.2 F1 points over the decayed-length pipeline with drift, +3.1 without, winning on all 40 tours (shown on the site)
+- [x] Multi-tour check of surprise candidates: recency ranking beats random by +3.8 points on all 40 tours; the old "due" rule is worse than random (shown on the site)
 - [ ] Small web UI
 
 ## Config

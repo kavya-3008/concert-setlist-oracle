@@ -67,3 +67,23 @@ def test_sizing_scores_deterministic():
 
     fn = {"k5": lambda h, m: 5}
     assert sizing_scores(fn, [4], n_shows=15) == sizing_scores(fn, [4], n_shows=15)
+
+
+def test_surprise_lifts_shape_and_reference():
+    from oracle.multitour import surprise_lifts
+    from oracle.surprise import RANKERS
+
+    sc = surprise_lifts(RANKERS, seeds=[1, 2, 3], n_shows=20)
+    assert len(sc) == len(RANKERS) + 1
+    assert sc["Random pick"] == [0.0, 0.0, 0.0]
+    assert all(len(v) == 3 and all(-1 <= x <= 1 for x in v) for v in sc.values())
+    cmp = compare_across_tours(sc, "Random pick", n_boot=200)
+    assert set(cmp) == set(RANKERS)
+
+
+def test_surprise_lifts_deterministic():
+    from oracle.multitour import surprise_lifts
+    from oracle.surprise import gap_ranking
+
+    r = {"gap": gap_ranking}
+    assert surprise_lifts(r, [5], n_shows=15) == surprise_lifts(r, [5], n_shows=15)
