@@ -87,3 +87,17 @@ def test_surprise_lifts_deterministic():
 
     r = {"gap": gap_ranking}
     assert surprise_lifts(r, [5], n_shows=15) == surprise_lifts(r, [5], n_shows=15)
+
+
+def test_calibrated_sizing_scores_shape_and_pairing():
+    from oracle.calibrated_size import calibrated_vs_raw_f1
+    from oracle.multitour import calibrated_sizing_scores
+
+    out = calibrated_sizing_scores([5, 6], n_shows=20)
+    assert set(out) == {"Raw", "Recalibrated", "Raw bias", "Recalibrated bias"}
+    assert all(len(v) == 2 for v in out.values())
+    r = calibrated_vs_raw_f1(generate_tour(seed=5, n_shows=20))
+    assert out["Raw"][0] == pytest.approx(sum(r["raw_f1"]) / r["n"])
+    assert all(0 <= x <= 1 for x in out["Raw"] + out["Recalibrated"])
+    cmp = compare_across_tours({"Raw": out["Raw"], "Recalibrated": out["Recalibrated"]}, "Raw")
+    assert cmp["Recalibrated"]["n_tours"] == 2
