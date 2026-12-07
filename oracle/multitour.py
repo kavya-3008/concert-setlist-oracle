@@ -76,3 +76,21 @@ def surprise_lifts(rankers: dict, seeds, n_shows: int = 36, drift: float = 0.7, 
             out[name].append(r["precision"] - r["base_rate"])
         out["Random pick"].append(0.0)
     return out
+
+
+def calibrated_sizing_scores(seeds, n_shows: int = 36, drift: float = 0.7) -> dict[str, list[float]]:
+    """Mean F1 per tour of expected-F1 sizing on raw vs isotonic-recalibrated probabilities, plus size bias.
+
+    Both rules are scored on the identical folds of each tour (the recalibrated one needs a warm-up, so
+    both skip it). Keys: "Raw", "Recalibrated" (F1) and "Raw bias", "Recalibrated bias" (songs over true size).
+    """
+    from .calibrated_size import calibrated_vs_raw_f1
+
+    out: dict[str, list[float]] = {"Raw": [], "Recalibrated": [], "Raw bias": [], "Recalibrated bias": []}
+    for seed in seeds:
+        r = calibrated_vs_raw_f1(generate_tour(seed=seed, n_shows=n_shows, drift=drift))
+        out["Raw"].append(sum(r["raw_f1"]) / r["n"])
+        out["Recalibrated"].append(sum(r["cal_f1"]) / r["n"])
+        out["Raw bias"].append(r["raw_bias"])
+        out["Recalibrated bias"].append(r["cal_bias"])
+    return out

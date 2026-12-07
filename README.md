@@ -225,6 +225,15 @@ Expected-F1 sizing assumes the probabilities are honest, and the calibration sec
 
 Negative result: a tie. Paired bootstrap on per-show F1: +0.4 points, 95% interval -1.2 to +1.9 (includes 0). Recalibration also pushes the chosen set larger (+3.6 songs over the true length versus +2.7), because it lifts rare songs toward their true rate. With under 30 shows the calibrator is itself noisy, so this is undecided rather than disproven; worth retrying on a long real tour. Kept with unit tests (including a no-leakage check).
 
+**Multi-tour check.** `calibrated_sizing_scores` in `oracle/multitour.py` repeats this on the 40 synthetic tours (seeds 100-139), pairing raw and recalibrated sizing on identical folds; the interval resamples whole tours. F1 difference in points (recalibrated minus raw):
+
+| Setting | Raw F1 | Recalibrated F1 | Difference (95% interval) | Tours won | Size bias raw / recal. |
+|---|---|---|---|---|---|
+| Drift 0.7 | 79.06% | 79.29% | +0.23 (-0.02 to +0.47) | 62% | +2.7 / +3.7 |
+| No drift | 80.92% | 80.54% | -0.38 (-0.55 to -0.20) | 22% | +1.0 / +1.1 |
+
+Finding: still no gain. With drift the +0.2 points is indistinguishable from zero; without drift recalibration is reliably slightly worse. The single-tour +0.4 was noise, and isotonic recalibration does not help set sizing on this generator (it just makes the chosen set larger). Caveat: synthetic tours with only about 28 scored shows per tour for the calibrator to learn from, so a long real tour could differ.
+
 ### Surprise candidates, backtested
 
 The "surprise candidates" feature (rotating songs that are "due") had never been evaluated. `oracle/surprise.py` scores any ranking rule by precision@k: of the k rotating songs (play rate 5-50%) it names before a show, how many were actually played, versus the base rate of a random pick from the same pool. Backtest, 31 shows, k=5 (k=3 in brackets):
@@ -289,6 +298,7 @@ This changes no predictions, so there is nothing to backtest: it is a presentati
 - [x] Multi-tour robustness study: every model vs recency on 40 independent synthetic tours, with and without drift (alternatives are reliably slightly worse with drift; shown on the site)
 - [x] Multi-tour check of expected-F1 sizing: +5.2 F1 points over the decayed-length pipeline with drift, +3.1 without, winning on all 40 tours (shown on the site)
 - [x] Multi-tour check of surprise candidates: recency ranking beats random by +3.8 points on all 40 tours; the old "due" rule is worse than random (shown on the site)
+- [x] Multi-tour check of recalibrated sizing: no gain with drift (+0.2 points, interval includes 0), slightly worse without (-0.4); shown on the site
 - [ ] Small web UI
 
 ## Config

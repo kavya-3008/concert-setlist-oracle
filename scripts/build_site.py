@@ -17,7 +17,7 @@ from oracle.evaluate import compare
 from oracle.length import LENGTH_FORECASTERS, length_backtest
 from oracle.markov import MarkovModel
 from oracle.model import SetlistModel
-from oracle.multitour import compare_across_tours, sizing_scores, surprise_lifts, tour_scores
+from oracle.multitour import calibrated_sizing_scores, compare_across_tours, sizing_scores, surprise_lifts, tour_scores
 from oracle.recency import RecencyModel
 from oracle.significance import compare_to_reference
 from oracle.slots import SlotModel
@@ -49,6 +49,10 @@ _csb = paired_bootstrap(_cs['cal_f1'], _cs['raw_f1'])
 _m = lambda x: sum(x) / len(x)
 calsize_txt = (f"Expected-F1 sizing on raw probabilities: F1 {_m(_cs['raw_f1']):.1%} (size bias {_cs['raw_bias']:+.1f}); on isotonic-recalibrated probabilities: F1 {_m(_cs['cal_f1']):.1%} (size bias {_cs['cal_bias']:+.1f}), {_cs['n']} shows. "
                f"Paired difference {_csb['diff']*100:+.1f} points, 95% interval {_csb['lo']*100:+.1f} to {_csb['hi']*100:+.1f}: not distinguishable from zero.")
+_cm = calibrated_sizing_scores(range(100, 140))
+_cmc = compare_across_tours({'Raw': _cm['Raw'], 'Recalibrated': _cm['Recalibrated']}, 'Raw')['Recalibrated']
+calsize_txt += (f" Across 40 other synthetic tours: raw F1 {_m(_cm['Raw']):.1%}, recalibrated {_m(_cm['Recalibrated']):.1%}, difference {_cmc['diff']*100:+.2f} points "
+                f"(95% interval {_cmc['lo']*100:+.2f} to {_cmc['hi']*100:+.2f}), recalibrated wins {_cmc['win_rate']:.0%} of tours: a tie at best.")
 ea = error_analysis(shows, RecencyModel)
 miss_rows = ''.join(f"<tr><td>{escape(s)}</td><td>{n}</td></tr>" for s, n in ea['most_missed'])
 spur_rows = ''.join(f"<tr><td>{escape(s)}</td><td>{n}</td></tr>" for s, n in ea['most_spurious'])
