@@ -1,4 +1,5 @@
 """Regenerate docs/index.html (the GitHub Pages site) from the sample tour. Run: PYTHONPATH=. python3 scripts/build_site.py"""
+import json
 from html import escape
 from pathlib import Path
 
@@ -71,6 +72,25 @@ rows = "".join(
     for s in sorted(model.stats.values(), key=lambda s: -s.play_rate)
 )
 
+_js = (ROOT / "oracle/explorer.js").read_text()
+_shows_json = json.dumps([{"date": s.date, "city": s.city, "songs": list(s.songs)} for s in shows])
+explorer = """<h2>Try it: predict any show</h2><div class="card"><p style="margin-top:0">Pick a show and a decay. The recency model sees only the shows before it and predicts that night's setlist; the actual setlist is shown alongside (hit = predicted and played, miss = played but not predicted, extra = predicted but not played). Runs in your browser; the logic is a port of the Python model and is tested against it.</p>
+<label>Predict show <b id="ex-n"></b> <input id="ex-show" type="range" min="3" max="%d" value="%d" style="width:60%%"></label><br>
+<label>Decay <b id="ex-d"></b> <input id="ex-decay" type="range" min="0.5" max="1" step="0.05" value="0.85" style="width:60%%"></label>
+<p id="ex-info" class="note"></p><div class="grid"><div><b>Predicted</b><ol id="ex-pred"></ol></div><div><b>Actual</b><ol id="ex-act"></ol></div></div>
+<p class="note">Synthetic tour. Show 1 is the first; the first 3 shows are history only.</p></div>
+<script>""" % (len(shows) - 1, len(shows) - 1) + _js + """
+const SHOWS=""" + _shows_json + """;
+function render(){const n=+document.getElementById('ex-show').value,d=+document.getElementById('ex-decay').value;
+document.getElementById('ex-n').textContent=n+1+' of '+SHOWS.length;document.getElementById('ex-d').textContent=d.toFixed(2);
+const r=recencyPredict(SHOWS,n,d),act=SHOWS[n].songs,pred=new Set(r.setlist),actual=new Set(act);
+const hits=r.setlist.filter(s=>actual.has(s)).length;
+document.getElementById('ex-info').textContent=SHOWS[n].date+' in '+SHOWS[n].city+': '+hits+' of '+act.length+' played songs recovered ('+Math.round(100*hits/act.length)+'%), '+(r.setlist.length-hits)+' extra.';
+const li=(t,c)=>{const e=document.createElement('li');e.textContent=t;if(c)e.style.color=c;return e};
+const P=document.getElementById('ex-pred'),A=document.getElementById('ex-act');P.replaceChildren();A.replaceChildren();
+r.setlist.forEach(s=>P.append(li(s+(actual.has(s)?' (hit)':' (extra)'),actual.has(s)?'':'#b45309')));
+act.forEach(s=>A.append(li(s+(pred.has(s)?'':' (miss)'),pred.has(s)?'':'#b91c1c')));}
+document.getElementById('ex-show').oninput=render;document.getElementById('ex-decay').oninput=render;render();</script>"""
 html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Concert Setlist Oracle</title><style>
 :root{{--bg:#fbf8f3;--fg:#1d1b19;--mut:#6b655d;--acc:#c2410c;--card:#fff;--line:#e8e1d6}}
@@ -93,6 +113,7 @@ a{{color:var(--acc)}}.note{{color:var(--mut);font-size:.88rem}}</style></head><b
 <p class="note" style="margin:0">of each real setlist recovered, predicting every show from only the shows before it.</p></div></div></div>
 <h2>Why these picks?</h2><div class="card"><table><tr><th>Song</th><th>Chance</th><th>Evidence</th></tr>{why_rows}</table>
 <p class="note">Written from the tour's own counts. An optional Gemini explainer can rephrase the same evidence when a key is set; it is not used on this page.</p></div>
+{explorer}
 <h2>Model comparison</h2><div class="card"><table><tr><th>Model</th><th>Songs recovered</th><th>Order accuracy</th></tr>{cmp_rows}</table>
 <p class="note">Order accuracy: of the songs both lists share, how many pairs are in the right relative order. Markov ordering does worse here because mid-set order in this synthetic tour is random; real tours should differ.</p></div>
 <h2>Is any model really better than recency?</h2><div class="card"><table><tr><th>Model vs recency</th><th>Mean diff (points)</th><th>95% interval</th><th>Distinguishable from 0?</th></tr>{sig_rows}</table>
