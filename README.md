@@ -264,6 +264,10 @@ Finding: the suggestive single-tour result is confirmed, and it is smaller than 
 
 This changes no predictions, so there is nothing to backtest: it is a presentation feature. The Gemini path is only unit-tested against a mock and has not been run against the real API.
 
+### Interactive explorer
+
+The site now has a "Try it" panel: sliders choose which show to predict and the recency decay, and the page shows the predicted setlist beside the real one with hits, misses and extras marked. It runs client-side from `oracle/explorer.js`, a port of `RecencyModel`. This changes no model, so there is no backtest number; the check is parity: `tests/test_explorer.py` runs the JS under node and requires the same setlist and probabilities (to 1e-12) as the Python model across several seeds, show indices and decays, including Python's round-half-to-even set length. Example from the page on the synthetic tour: show 35 at decay 0.85 recovers 8 of 10 songs; show 21 at decay 0.6 recovers 9 of 12.
+
 ## How it works (v0.1)
 
 - **Play rate**: fraction of shows a song appears in. High means a staple.
@@ -299,7 +303,8 @@ This changes no predictions, so there is nothing to backtest: it is a presentati
 - [x] Multi-tour check of expected-F1 sizing: +5.2 F1 points over the decayed-length pipeline with drift, +3.1 without, winning on all 40 tours (shown on the site)
 - [x] Multi-tour check of surprise candidates: recency ranking beats random by +3.8 points on all 40 tours; the old "due" rule is worse than random (shown on the site)
 - [x] Multi-tour check of recalibrated sizing: no gain with drift (+0.2 points, interval includes 0), slightly worse without (-0.4); shown on the site
-- [ ] Small web UI
+- [x] Small web UI: an in-browser explorer on the site (pick any show and a decay, see predicted vs actual setlist); JS port of the recency model in `oracle/explorer.js`, tested against the Python model under node
+- [ ] Richer web UI (upload your own tour JSON)
 
 ## Config
 
