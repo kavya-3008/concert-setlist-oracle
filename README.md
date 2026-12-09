@@ -268,6 +268,8 @@ This changes no predictions, so there is nothing to backtest: it is a presentati
 
 The site now has a "Try it" panel: sliders choose which show to predict and the recency decay, and the page shows the predicted setlist beside the real one with hits, misses and extras marked. It runs client-side from `oracle/explorer.js`, a port of `RecencyModel`. This changes no model, so there is no backtest number; the check is parity: `tests/test_explorer.py` runs the JS under node and requires the same setlist and probabilities (to 1e-12) as the Python model across several seeds, show indices and decays, including Python's round-half-to-even set length. Example from the page on the synthetic tour: show 35 at decay 0.85 recovers 8 of 10 songs; show 21 at decay 0.6 recovers 9 of 12.
 
+**Bring your own tour.** The panel also has a "Use your own tour" section: choose a JSON file or paste it (same shape as `data/sample_tour.json`; `date` and `city` optional, at least 5 shows). It is parsed and validated in the page with `parseTour` (clear errors for bad JSON, missing or empty `songs`, non-string songs), sorted by date when every show has one, and the slider's last position predicts the next, unplayed show. A whole-tour backtest at the chosen decay is shown using `backtestRecency`, which the tests require to equal Python's `evaluate.compare` overlap to 1e-12 (set length given, 5 shows of warm-up). On the synthetic tour at decay 0.85 it reports 76% of songs recovered over 31 shows. Everything runs locally in the browser; nothing is uploaded. No model changed, so no new accuracy claim.
+
 ## How it works (v0.1)
 
 - **Play rate**: fraction of shows a song appears in. High means a staple.
@@ -304,7 +306,7 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 - [x] Multi-tour check of surprise candidates: recency ranking beats random by +3.8 points on all 40 tours; the old "due" rule is worse than random (shown on the site)
 - [x] Multi-tour check of recalibrated sizing: no gain with drift (+0.2 points, interval includes 0), slightly worse without (-0.4); shown on the site
 - [x] Small web UI: an in-browser explorer on the site (pick any show and a decay, see predicted vs actual setlist); JS port of the recency model in `oracle/explorer.js`, tested against the Python model under node
-- [ ] Richer web UI (upload your own tour JSON)
+- [x] Richer web UI: load your own tour JSON (file or paste) in the browser, predict its next unplayed show, and see a whole-tour backtest at the chosen decay; input validation and the JS backtest are tested under node against the Python `compare`. Nothing is uploaded to a server
 
 ## Config
 

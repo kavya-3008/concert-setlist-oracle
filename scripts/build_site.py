@@ -74,23 +74,40 @@ rows = "".join(
 
 _js = (ROOT / "oracle/explorer.js").read_text()
 _shows_json = json.dumps([{"date": s.date, "city": s.city, "songs": list(s.songs)} for s in shows])
-explorer = """<h2>Try it: predict any show</h2><div class="card"><p style="margin-top:0">Pick a show and a decay. The recency model sees only the shows before it and predicts that night's setlist; the actual setlist is shown alongside (hit = predicted and played, miss = played but not predicted, extra = predicted but not played). Runs in your browser; the logic is a port of the Python model and is tested against it.</p>
+explorer = """<h2>Try it: predict any show, or your own tour</h2><div class="card"><p style="margin-top:0">Pick a show and a decay. The recency model sees only the shows before it and predicts that night's setlist; the actual setlist is shown alongside (hit = predicted and played, miss = played but not predicted, extra = predicted but not played). Runs in your browser; the logic is a port of the Python model and is tested against it. You can also load your own tour: nothing is uploaded anywhere, the file is read locally.</p>
 <label>Predict show <b id="ex-n"></b> <input id="ex-show" type="range" min="3" max="%d" value="%d" style="width:60%%"></label><br>
 <label>Decay <b id="ex-d"></b> <input id="ex-decay" type="range" min="0.5" max="1" step="0.05" value="0.85" style="width:60%%"></label>
-<p id="ex-info" class="note"></p><div class="grid"><div><b>Predicted</b><ol id="ex-pred"></ol></div><div><b>Actual</b><ol id="ex-act"></ol></div></div>
-<p class="note">Synthetic tour. Show 1 is the first; the first 3 shows are history only.</p></div>
+<p id="ex-info" class="note"></p><p id="ex-bt" class="note"></p><div class="grid"><div><b>Predicted</b><ol id="ex-pred"></ol></div><div><b id="ex-ah">Actual</b><ol id="ex-act"></ol></div></div>
+<p class="note" id="ex-src">Synthetic tour. Show 1 is the first; the first 3 shows are history only.</p>
+<details style="margin-top:12px"><summary><b>Use your own tour</b></summary>
+<p class="note">JSON list of shows, oldest or newest first (sorted by date if every show has one): <code>[{"date": "2026-03-01", "city": "Austin", "songs": ["Song A", "Song B"]}, ...]</code>. At least 5 shows. <code>date</code> and <code>city</code> are optional. The slider's last position predicts the next, unplayed show.</p>
+<input type="file" id="ex-file" accept=".json,application/json"><br>
+<textarea id="ex-text" rows="5" style="width:100%%;margin-top:8px" placeholder="...or paste JSON here"></textarea><br>
+<button id="ex-load" type="button">Use this tour</button> <button id="ex-reset" type="button">Back to the demo tour</button>
+<p id="ex-err" class="note" style="color:#b91c1c"></p></details></div>
 <script>""" % (len(shows) - 1, len(shows) - 1) + _js + """
-const SHOWS=""" + _shows_json + """;
-function render(){const n=+document.getElementById('ex-show').value,d=+document.getElementById('ex-decay').value;
-document.getElementById('ex-n').textContent=n+1+' of '+SHOWS.length;document.getElementById('ex-d').textContent=d.toFixed(2);
-const r=recencyPredict(SHOWS,n,d),act=SHOWS[n].songs,pred=new Set(r.setlist),actual=new Set(act);
+const DEMO=""" + _shows_json + """;
+let SHOWS=DEMO,CUSTOM=false;
+const $=id=>document.getElementById(id);
+function render(){const n=Math.min(+$('ex-show').value,SHOWS.length-(CUSTOM?0:1)),d=+$('ex-decay').value,next=n>=SHOWS.length;
+$('ex-n').textContent=next?'next (after all '+SHOWS.length+')':(n+1)+' of '+SHOWS.length;$('ex-d').textContent=d.toFixed(2);
+const r=recencyPredict(SHOWS,n,d),act=next?[]:SHOWS[n].songs,pred=new Set(r.setlist),actual=new Set(act);
 const hits=r.setlist.filter(s=>actual.has(s)).length;
-document.getElementById('ex-info').textContent=SHOWS[n].date+' in '+SHOWS[n].city+': '+hits+' of '+act.length+' played songs recovered ('+Math.round(100*hits/act.length)+'%), '+(r.setlist.length-hits)+' extra.';
+$('ex-info').textContent=next?'Predicted setlist for the next show, from all '+SHOWS.length+' shows.':SHOWS[n].date+(SHOWS[n].city?' in '+SHOWS[n].city:'')+': '+hits+' of '+act.length+' played songs recovered ('+Math.round(100*hits/act.length)+'%), '+(r.setlist.length-hits)+' extra.';
+const bt=backtestRecency(SHOWS,d);$('ex-bt').textContent=bt?'Whole-tour backtest at this decay: '+Math.round(100*bt.overlap)+'% of songs recovered over '+bt.scored+' shows (set length given).':'Too few shows for a backtest.';
+$('ex-ah').textContent=next?'Actual (not played yet)':'Actual';
 const li=(t,c)=>{const e=document.createElement('li');e.textContent=t;if(c)e.style.color=c;return e};
-const P=document.getElementById('ex-pred'),A=document.getElementById('ex-act');P.replaceChildren();A.replaceChildren();
-r.setlist.forEach(s=>P.append(li(s+(actual.has(s)?' (hit)':' (extra)'),actual.has(s)?'':'#b45309')));
+const P=$('ex-pred'),A=$('ex-act');P.replaceChildren();A.replaceChildren();
+r.setlist.forEach(s=>P.append(li(s+(next?'':actual.has(s)?' (hit)':' (extra)'),next||actual.has(s)?'':'#b45309')));
 act.forEach(s=>A.append(li(s+(pred.has(s)?'':' (miss)'),pred.has(s)?'':'#b91c1c')));}
-document.getElementById('ex-show').oninput=render;document.getElementById('ex-decay').oninput=render;render();</script>"""
+function setTour(shows,custom){SHOWS=shows;CUSTOM=custom;const sl=$('ex-show');sl.max=custom?shows.length:shows.length-1;sl.value=sl.max;
+$('ex-src').textContent=custom?'Your tour ('+shows.length+' shows), processed in this page only.':'Synthetic tour. Show 1 is the first; the first 3 shows are history only.';render();}
+function loadText(t){try{setTour(parseTour(t),true);$('ex-err').textContent='';}catch(e){$('ex-err').textContent=e.message;}}
+$('ex-show').oninput=render;$('ex-decay').oninput=render;
+$('ex-load').onclick=()=>loadText($('ex-text').value);
+$('ex-reset').onclick=()=>{$('ex-err').textContent='';setTour(DEMO,false);};
+$('ex-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{$('ex-text').value=rd.result;loadText(rd.result);};rd.readAsText(f);};
+render();</script>"""
 html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Concert Setlist Oracle</title><style>
 :root{{--bg:#fbf8f3;--fg:#1d1b19;--mut:#6b655d;--acc:#c2410c;--card:#fff;--line:#e8e1d6}}
