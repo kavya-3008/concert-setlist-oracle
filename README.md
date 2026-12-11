@@ -31,6 +31,7 @@ python3 -m pytest
 | Recency + carry-over (k=3) | 75% | 80% |
 | Multi-timescale ensemble | 75% | 76% |
 | Learned stacker (logistic) | 74% | 77% |
+| Recency + decayed position order | 76% | 77% |
 
 Recency helps because songs enter and leave rotation. Markov ordering hurts here since mid-set order is random in this data: a reminder to test on real tours before trusting a fancier model.
 
@@ -147,6 +148,12 @@ Several sections above call differences "within noise" by eye. `oracle/significa
 | Carry-over (k=3) | -1.0 | -4.2 to +2.0 | no |
 
 Finding: the one reliable result is that recency beats plain frequency (about 2.8 points). Nothing else is distinguishable from recency, so the earlier "ties" and small losses are honestly undecided rather than established; with 31 shows an interval is roughly plus or minus 2 to 3 points, so only effects larger than that can be detected. Caveat: the interval treats shows as independent, but neighbouring shows share rotation state, so it is likely a little too narrow.
+
+### Decayed-position ordering
+
+Order accuracy has sat near 77% because every model sorts the chosen songs by their all-time mean slot. If songs drift within the set over a tour, a recency-weighted mean slot should order them better. `oracle/position.py` keeps the recency model's song choice exactly (so overlap is identical, 75.5%) and changes only the ordering.
+
+Result: a tie. On the sample tour, order accuracy is 77.2% versus 76.5% for recency (+0.6 points, 31 folds, too few to separate from noise; position decays of 0.7 and 0.95 give 77.0% and 77.0%). Across 40 independent synthetic tours, the mean gain is +0.14 points with drift and +0.11 without; 22 tours improve and 18 get worse, and the bootstrap 95% interval (-0.25 to +0.54 and -0.25 to +0.50) includes zero in both cases. The generator has no within-set drift, so this is the expected null; the test suite checks that the model does follow a song that moves from opener to closer. Kept as a baseline for real tours, where slot drift may exist. No accuracy claim.
 
 ### Robustness across 40 synthetic tours
 
@@ -305,6 +312,7 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 - [x] Multi-tour check of expected-F1 sizing: +5.2 F1 points over the decayed-length pipeline with drift, +3.1 without, winning on all 40 tours (shown on the site)
 - [x] Multi-tour check of surprise candidates: recency ranking beats random by +3.8 points on all 40 tours; the old "due" rule is worse than random (shown on the site)
 - [x] Multi-tour check of recalibrated sizing: no gain with drift (+0.2 points, interval includes 0), slightly worse without (-0.4); shown on the site
+- [x] Decayed-position ordering: order by recency-weighted mean slot (ties recency on synthetic data, no within-set drift to exploit; shown in the comparison table)
 - [x] Small web UI: an in-browser explorer on the site (pick any show and a decay, see predicted vs actual setlist); JS port of the recency model in `oracle/explorer.js`, tested against the Python model under node
 - [x] Richer web UI: load your own tour JSON (file or paste) in the browser, predict its next unplayed show, and see a whole-tour backtest at the chosen decay; input validation and the JS backtest are tested under node against the Python `compare`. Nothing is uploaded to a server
 

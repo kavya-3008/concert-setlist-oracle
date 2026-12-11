@@ -19,6 +19,7 @@ from oracle.length import LENGTH_FORECASTERS, length_backtest
 from oracle.markov import MarkovModel
 from oracle.model import SetlistModel
 from oracle.multitour import calibrated_sizing_scores, compare_across_tours, sizing_scores, surprise_lifts, tour_scores
+from oracle.position import DecayedPositionModel
 from oracle.recency import RecencyModel
 from oracle.significance import compare_to_reference
 from oracle.slots import SlotModel
@@ -30,7 +31,7 @@ from oracle.tuning import TunedRecencyModel
 ROOT = Path(__file__).resolve().parent.parent
 shows = load_shows(ROOT / "data/sample_tour.json")
 model = MarkovModel().fit(shows)
-res = compare(shows, {'Frequency': SetlistModel, 'Recency-weighted': RecencyModel, 'Recency + Markov order': MarkovModel, 'Per-slot (opener/closer)': SlotModel, 'Recency + city (k=3)': CityModel, 'Recency, auto-tuned decay': TunedRecencyModel, 'Recency + linear trend': TrendModel, 'Recency + carry-over (k=3)': CarryoverModel, 'Multi-timescale ensemble': EnsembleModel, 'Learned stacker (logistic)': StackedModel})
+res = compare(shows, {'Frequency': SetlistModel, 'Recency-weighted': RecencyModel, 'Recency + Markov order': MarkovModel, 'Per-slot (opener/closer)': SlotModel, 'Recency + city (k=3)': CityModel, 'Recency, auto-tuned decay': TunedRecencyModel, 'Recency + linear trend': TrendModel, 'Recency + carry-over (k=3)': CarryoverModel, 'Multi-timescale ensemble': EnsembleModel, 'Learned stacker (logistic)': StackedModel, 'Recency + decayed position order': DecayedPositionModel})
 sig = compare_to_reference(shows, {'Recency-weighted': RecencyModel, 'Frequency': SetlistModel, 'Recency + Markov order': MarkovModel, 'Per-slot (opener/closer)': SlotModel, 'Recency + city (k=3)': CityModel, 'Recency, auto-tuned decay': TunedRecencyModel, 'Recency + linear trend': TrendModel, 'Recency + carry-over (k=3)': CarryoverModel, 'Multi-timescale ensemble': EnsembleModel, 'Learned stacker (logistic)': StackedModel}, 'Recency-weighted')
 sig_rows = ''.join(f"<tr><td>{escape(n)}</td><td>{r['diff']*100:+.1f}</td><td>{r['lo']*100:+.1f} to {r['hi']*100:+.1f}</td><td>{'yes' if r['significant'] else 'no'}</td></tr>" for n, r in sig.items())
 _mt = compare_across_tours(tour_scores({'Recency-weighted': RecencyModel, 'Frequency': SetlistModel, 'Recency + city (k=3)': CityModel, 'Recency, auto-tuned decay': TunedRecencyModel, 'Recency + linear trend': TrendModel, 'Recency + carry-over (k=3)': CarryoverModel, 'Multi-timescale ensemble': EnsembleModel, 'Learned stacker (logistic)': StackedModel}, range(100, 140)), 'Recency-weighted')
