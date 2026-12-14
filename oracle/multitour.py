@@ -94,3 +94,23 @@ def calibrated_sizing_scores(seeds, n_shows: int = 36, drift: float = 0.7) -> di
         out["Raw bias"].append(r["raw_bias"])
         out["Recalibrated bias"].append(r["cal_bias"])
     return out
+
+
+def rotation_sweep(factories: dict, rests, seeds, reference: str, n_shows: int = 36, min_history: int = 5) -> dict[float, dict]:
+    """Backtest models on rotating-tour regimes of increasing rest strength (see synth.generate_rotating_tour).
+
+    Returns {rest: {"reference_mean": mean overlap of the reference, "models": compare_across_tours(...)}}.
+    """
+    from .synth import generate_rotating_tour
+
+    out = {}
+    for rest in rests:
+        scores: dict[str, list[float]] = {name: [] for name in factories}
+        for seed in seeds:
+            shows = generate_rotating_tour(seed=seed, n_shows=n_shows, rest=rest)
+            for name, make in factories.items():
+                s = per_show_overlaps(shows, make, min_history)
+                scores[name].append(sum(s) / len(s))
+        ref = scores[reference]
+        out[rest] = {"reference_mean": sum(ref) / len(ref), "models": compare_across_tours(scores, reference)}
+    return out

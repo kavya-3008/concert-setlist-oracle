@@ -32,3 +32,38 @@ def generate_tour(seed: int = 11, n_shows: int = 36, drift: float = 0.7) -> list
         songs = ["Open Windows"] + mid + (["Encore Lights"] if t > 0.5 else []) + ["Everyone Sings"]
         shows.append(Show(f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}", CITIES[i % len(CITIES)], tuple(songs)))
     return shows
+
+
+ROTATING = [f"Rotation Song {i:02d}" for i in range(1, 15)]
+
+
+def generate_rotating_tour(seed: int = 1, n_shows: int = 36, rest: float = 0.8, n_play: int = 6) -> list[Show]:
+    """Synthetic tour for a band that deliberately rests songs (fictional, not real setlists).
+
+    A fixed opener and closer plus `n_play` of 14 rotating songs per show. A rotating song played at the
+    previous show has its draw weight cut by `rest` (0 = no memory, 1 = never repeated back to back).
+    No drift: long-run rates are equal, so the only exploitable structure is night-to-night carry-over.
+    """
+    if n_shows < 2:
+        raise ValueError("need at least 2 shows")
+    if not 0 <= rest <= 1:
+        raise ValueError("rest must be in [0, 1]")
+    if not 0 < n_play <= len(ROTATING):
+        raise ValueError("n_play out of range")
+    rng = random.Random(seed)
+    shows, last = [], set()
+    for i in range(n_shows):
+        weights = {s: (1 - rest if s in last else 1.0) for s in ROTATING}
+        chosen = []
+        for _ in range(n_play):  # weighted draw without replacement
+            pool = [s for s in ROTATING if s not in chosen]
+            x = rng.random() * sum(weights[s] for s in pool)
+            for s in pool:
+                x -= weights[s]
+                if x <= 0:
+                    break
+            chosen.append(s)
+        last = set(chosen)
+        songs = ("Open Windows", *chosen, "Everyone Sings")
+        shows.append(Show(f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}", CITIES[i % len(CITIES)], songs))
+    return shows
