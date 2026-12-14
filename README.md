@@ -171,6 +171,19 @@ Every comparison above rests on one 36-show tour, where intervals are about plus
 
 Finding: with 40 tours the single-tour "ties" resolve. With drift, every alternative is reliably, if slightly, worse than plain recency (0.2 to 0.7 points for the recency variants, 1.7 for the city model, 3.8 for frequency); recency (mean overlap 75.1%) is the best model in this family, and the earlier reading that the ensemble and tuner were "ties" was too generous, they cost a little. With no drift, recency still wins or ties except carry-over, which gains 0.45 points. That is plausible, since each synthetic show draws 5 of 7 staples without replacement and so staples are mildly anti-correlated night to night, but it was found by looking at 14 intervals and is small, so treat it as a hypothesis to test on real tours, not a result. All of this describes the synthetic generator; none of it shows how the models behave on real concerts. The drift-0 column is only in this README (the site shows the drift-0.7 comparison).
 
+### When does carry-over matter? A band that rests songs
+
+Everything above uses tours with drift but no night-to-night memory, which is why the carry-over model only ever tied or lost. `generate_rotating_tour` in `oracle/synth.py` builds a different regime: a fixed opener and closer plus 6 of 14 rotating songs per show, where a rotating song played at the previous show has its draw weight cut by a `rest` strength (0 = no memory, 1 = never repeated back to back). There is no drift, so long-run rates are equal. `rotation_sweep` in `oracle/multitour.py` backtests on 40 tours (seeds 200-239, 36 shows) per rest level; differences are in song-overlap points versus recency, 95% interval over tours:
+
+| Rest | Recency overlap | Frequency vs recency | Carry-over (k=3) vs recency |
+|---|---|---|---|
+| 0 | 57.2% | +0.5 (-0.0 to +1.1) | +0.2 (-0.4 to +0.8) |
+| 0.5 | 52.4% | +2.5 (+1.8 to +3.1) | +8.0 (+7.1 to +8.9) |
+| 0.8 | 46.5% | +6.1 (+5.3 to +7.0) | +23.4 (+22.3 to +24.4) |
+| 1.0 | 34.6% | +14.0 (+13.2 to +14.7) | +46.9 (+46.2 to +47.7) |
+
+Finding: with no rest the three models are indistinguishable. As rest grows, recency gets actively worse, because it ranks last night's songs highest and those are exactly the ones being rested; plain frequency beats it, and carry-over beats both by a wide margin. So the earlier "carry-over loses" result was a property of the generator, not evidence against the idea. Caveat: the generator was built to contain this structure, so the large gains are by construction and say nothing about real bands. The useful part is the diagnostic: on real tours, a negative raw carry-over rate (`CarryoverModel.carryover`) would be the sign to switch it on.
+
 ### Error analysis
 
 `error_analysis` splits backtest misses into *unreachable* (song never played earlier in the tour, so no history-based model can name it) and *reachable* (seen before, but left out of the prediction), and lists the most-missed and most-wrongly-picked songs. On the synthetic tour (31 shows scored, overlap pooled over all played songs rather than averaged per show, so it differs slightly from the tables above):
@@ -315,6 +328,7 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 - [x] Decayed-position ordering: order by recency-weighted mean slot (ties recency on synthetic data, no within-set drift to exploit; shown in the comparison table)
 - [x] Small web UI: an in-browser explorer on the site (pick any show and a decay, see predicted vs actual setlist); JS port of the recency model in `oracle/explorer.js`, tested against the Python model under node
 - [x] Richer web UI: load your own tour JSON (file or paste) in the browser, predict its next unplayed show, and see a whole-tour backtest at the chosen decay; input validation and the JS backtest are tested under node against the Python `compare`. Nothing is uploaded to a server
+- [x] Rotating-tour regime (bands that rest songs): carry-over beats recency by +8 to +47 points as rest strength grows, and recency drops below plain frequency; synthetic by construction, shown on the site
 
 ## Config
 

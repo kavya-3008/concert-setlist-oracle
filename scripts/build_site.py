@@ -4,6 +4,7 @@ from html import escape
 from pathlib import Path
 
 from oracle.carryover import CarryoverModel
+from oracle.multitour import rotation_sweep
 from oracle.city import CityModel
 from oracle.data import load_shows
 from oracle.decision import SIZE_RULES, expected_f1_size, size_rule_backtest, threshold_size
@@ -36,6 +37,8 @@ sig = compare_to_reference(shows, {'Recency-weighted': RecencyModel, 'Frequency'
 sig_rows = ''.join(f"<tr><td>{escape(n)}</td><td>{r['diff']*100:+.1f}</td><td>{r['lo']*100:+.1f} to {r['hi']*100:+.1f}</td><td>{'yes' if r['significant'] else 'no'}</td></tr>" for n, r in sig.items())
 _mt = compare_across_tours(tour_scores({'Recency-weighted': RecencyModel, 'Frequency': SetlistModel, 'Recency + city (k=3)': CityModel, 'Recency, auto-tuned decay': TunedRecencyModel, 'Recency + linear trend': TrendModel, 'Recency + carry-over (k=3)': CarryoverModel, 'Multi-timescale ensemble': EnsembleModel, 'Learned stacker (logistic)': StackedModel}, range(100, 140)), 'Recency-weighted')
 mt_rows = ''.join(f"<tr><td>{escape(n)}</td><td>{r['diff']*100:+.2f}</td><td>{r['lo']*100:+.2f} to {r['hi']*100:+.2f}</td><td>{r['win_rate']:.0%}</td></tr>" for n, r in _mt.items())
+_rot = rotation_sweep({'Recency-weighted': RecencyModel, 'Frequency': SetlistModel, 'Carry-over (k=3)': CarryoverModel}, [0, 0.5, 0.8, 1.0], range(200, 240), 'Recency-weighted')
+rot_rows = ''.join(f"<tr><td>{rest:g}</td><td>{v['reference_mean']:.1%}</td>" + ''.join(f"<td>{v['models'][n]['diff']*100:+.1f} ({v['models'][n]['lo']*100:+.1f} to {v['models'][n]['hi']*100:+.1f})</td>" for n in ('Frequency', 'Carry-over (k=3)')) + "</tr>" for rest, v in _rot.items())
 pairs = list(probability_pairs(shows))
 br = brier(pairs)
 rel = reliability(pairs)
@@ -138,6 +141,8 @@ a{{color:var(--acc)}}.note{{color:var(--mut);font-size:.88rem}}</style></head><b
 <p class="note">Paired bootstrap over the held-out shows (2000 resamples). Only the frequency baseline is reliably worse; every other model is within noise of recency (the Markov and per-slot models pick the same songs, so their difference is exactly 0).</p></div>
 <h2>Does it hold on 40 other synthetic tours?</h2><div class="card"><p style="margin-top:0">The table above rests on one 36-show tour. Here every model is backtested on 40 independent synthetic tours (different seeds, same drift) and compared with recency tour by tour; the interval resamples tours. Every alternative is slightly but reliably worse than plain recency.</p><table><tr><th>Model vs recency</th><th>Mean diff (points)</th><th>95% interval</th><th>Tours it wins</th></tr>{mt_rows}</table>
 <p class="note">All tours are synthetic. Results describe this generator, not real concerts.</p></div>
+<h2>When does carry-over matter? A band that rests songs</h2><div class="card"><p style="margin-top:0">The sample tour has no night-to-night memory, so the carry-over model could not shine. Here the synthetic generator is changed so that a rotating song played last night is down-weighted by the rest strength (0 = no memory, 1 = never repeated back to back). 40 tours per row, difference in song overlap versus recency in points, with a 95% interval over tours.</p><table><tr><th>Rest strength</th><th>Recency overlap</th><th>Frequency vs recency</th><th>Carry-over vs recency</th></tr>{rot_rows}</table>
+<p class="note">Synthetic tours only. Real bands may rest songs, repeat them in runs, or neither; this shows when the carry-over idea would pay off, not that it does.</p></div>
 <h2>How long will the show be?</h2><div class="card"><table><tr><th>Length forecast</th><th>Avg error (songs)</th><th>Bias</th><th>F1 of predicted set</th></tr>{len_rows}</table>
 <p class="note">Other tables are told the true set length; here the length is forecast first. Recent-weighted forecasts track the synthetic tour's growing sets; the overall mean runs short.</p></div>
 <h2>Choosing the set size by expected F1</h2><div class="card"><table><tr><th>Size rule</th><th>Precision</th><th>Recall</th><th>F1</th><th>Avg size bias</th></tr>{size_rows}</table><p>Across 40 other synthetic tours (F1, difference vs the decayed-length pipeline, 95% interval over tours):</p><table><tr><th>Size rule</th><th>Mean diff (points)</th><th>Tours it wins</th></tr>{sz_rows}</table>
