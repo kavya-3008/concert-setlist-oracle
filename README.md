@@ -184,6 +184,21 @@ Everything above uses tours with drift but no night-to-night memory, which is wh
 
 Finding: with no rest the three models are indistinguishable. As rest grows, recency gets actively worse, because it ranks last night's songs highest and those are exactly the ones being rested; plain frequency beats it, and carry-over beats both by a wide margin. So the earlier "carry-over loses" result was a property of the generator, not evidence against the idea. Caveat: the generator was built to contain this structure, so the large gains are by construction and say nothing about real bands. The useful part is the diagnostic: on real tours, a negative raw carry-over rate (`CarryoverModel.carryover`) would be the sign to switch it on.
 
+### Choosing the regime automatically
+
+Carry-over wins when a band rests songs and recency wins when songs drift, and a real band's regime is unknown. `SelectedModel` (`oracle/selector.py`) runs an inner walk-forward over the training shows only, scores recency and carry-over by mean song overlap, and uses the better one (ties go to recency). Same 40-tour protocol, difference vs recency in overlap points, 95% interval over tours:
+
+| Regime | Carry-over | Auto-selected |
+|---|---|---|
+| Drift 0.7 (seeds 100-139) | -0.53 (-0.89 to -0.17) | -0.21 (-0.41 to +0.01) |
+| Drift 0 | +0.45 (+0.19 to +0.76) | +0.20 (-0.01 to +0.46) |
+| Rest 0 | +0.18 (-0.40 to +0.77) | +0.07 (-0.30 to +0.46) |
+| Rest 0.5 | +8.01 (+7.12 to +8.88) | +6.99 (+6.04 to +7.89) |
+| Rest 0.8 | +23.39 (+22.28 to +24.44) | +21.91 (+20.86 to +22.90) |
+| Rest 1.0 | +46.94 (+46.19 to +47.66) | +41.95 (+41.23 to +42.64) |
+
+Finding: the selector does what it is for. It limits the damage of carry-over on drift tours (-0.2 instead of -0.5) and captures most of the large rest-regime gain without being told the regime. It never beats the best fixed choice in any regime, though: it pays a price for learning which model to trust (about 1 to 5 points of the carry-over gain at rest 0.5 to 1.0), and on drift tours it still does not beat plain recency. Treat it as insurance when the regime is unknown, not as an improvement. Synthetic tours only.
+
 ### Error analysis
 
 `error_analysis` splits backtest misses into *unreachable* (song never played earlier in the tour, so no history-based model can name it) and *reachable* (seen before, but left out of the prediction), and lists the most-missed and most-wrongly-picked songs. On the synthetic tour (31 shows scored, overlap pooled over all played songs rather than averaged per show, so it differs slightly from the tables above):
@@ -329,6 +344,7 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 - [x] Small web UI: an in-browser explorer on the site (pick any show and a decay, see predicted vs actual setlist); JS port of the recency model in `oracle/explorer.js`, tested against the Python model under node
 - [x] Richer web UI: load your own tour JSON (file or paste) in the browser, predict its next unplayed show, and see a whole-tour backtest at the chosen decay; input validation and the JS backtest are tested under node against the Python `compare`. Nothing is uploaded to a server
 - [x] Rotating-tour regime (bands that rest songs): carry-over beats recency by +8 to +47 points as rest strength grows, and recency drops below plain frequency; synthetic by construction, shown on the site
+- [x] Regime-adaptive model: choose recency or carry-over by inner walk-forward (limits carry-over's drift losses, keeps most of its rest-regime gain, never beats the best fixed choice; shown on the site)
 
 ## Config
 

@@ -22,6 +22,7 @@ from oracle.model import SetlistModel
 from oracle.multitour import calibrated_sizing_scores, compare_across_tours, sizing_scores, surprise_lifts, tour_scores
 from oracle.position import DecayedPositionModel
 from oracle.recency import RecencyModel
+from oracle.selector import SelectedModel
 from oracle.significance import compare_to_reference
 from oracle.slots import SlotModel
 from oracle.stacked import StackedModel
@@ -37,8 +38,8 @@ sig = compare_to_reference(shows, {'Recency-weighted': RecencyModel, 'Frequency'
 sig_rows = ''.join(f"<tr><td>{escape(n)}</td><td>{r['diff']*100:+.1f}</td><td>{r['lo']*100:+.1f} to {r['hi']*100:+.1f}</td><td>{'yes' if r['significant'] else 'no'}</td></tr>" for n, r in sig.items())
 _mt = compare_across_tours(tour_scores({'Recency-weighted': RecencyModel, 'Frequency': SetlistModel, 'Recency + city (k=3)': CityModel, 'Recency, auto-tuned decay': TunedRecencyModel, 'Recency + linear trend': TrendModel, 'Recency + carry-over (k=3)': CarryoverModel, 'Multi-timescale ensemble': EnsembleModel, 'Learned stacker (logistic)': StackedModel}, range(100, 140)), 'Recency-weighted')
 mt_rows = ''.join(f"<tr><td>{escape(n)}</td><td>{r['diff']*100:+.2f}</td><td>{r['lo']*100:+.2f} to {r['hi']*100:+.2f}</td><td>{r['win_rate']:.0%}</td></tr>" for n, r in _mt.items())
-_rot = rotation_sweep({'Recency-weighted': RecencyModel, 'Frequency': SetlistModel, 'Carry-over (k=3)': CarryoverModel}, [0, 0.5, 0.8, 1.0], range(200, 240), 'Recency-weighted')
-rot_rows = ''.join(f"<tr><td>{rest:g}</td><td>{v['reference_mean']:.1%}</td>" + ''.join(f"<td>{v['models'][n]['diff']*100:+.1f} ({v['models'][n]['lo']*100:+.1f} to {v['models'][n]['hi']*100:+.1f})</td>" for n in ('Frequency', 'Carry-over (k=3)')) + "</tr>" for rest, v in _rot.items())
+_rot = rotation_sweep({'Recency-weighted': RecencyModel, 'Frequency': SetlistModel, 'Carry-over (k=3)': CarryoverModel, 'Auto-selected (recency or carry-over)': SelectedModel}, [0, 0.5, 0.8, 1.0], range(200, 240), 'Recency-weighted')
+rot_rows = ''.join(f"<tr><td>{rest:g}</td><td>{v['reference_mean']:.1%}</td>" + ''.join(f"<td>{v['models'][n]['diff']*100:+.1f} ({v['models'][n]['lo']*100:+.1f} to {v['models'][n]['hi']*100:+.1f})</td>" for n in ('Frequency', 'Carry-over (k=3)', 'Auto-selected (recency or carry-over)')) + "</tr>" for rest, v in _rot.items())
 pairs = list(probability_pairs(shows))
 br = brier(pairs)
 rel = reliability(pairs)
