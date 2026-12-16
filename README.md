@@ -199,6 +199,21 @@ Carry-over wins when a band rests songs and recency wins when songs drift, and a
 
 Finding: the selector does what it is for. It limits the damage of carry-over on drift tours (-0.2 instead of -0.5) and captures most of the large rest-regime gain without being told the regime. It never beats the best fixed choice in any regime, though: it pays a price for learning which model to trust (about 1 to 5 points of the carry-over gain at rest 0.5 to 1.0), and on drift tours it still does not beat plain recency. Treat it as insurance when the regime is unknown, not as an improvement. Synthetic tours only.
 
+### A pooled carry-over factor instead of model selection
+
+The selector pays for learning which model to trust, and per-song carry-over estimates are noisy (about 35 transitions per song). `PooledCarryoverModel` (`oracle/pooled.py`) shares one pair of multipliers across all songs: `f_in` for songs played at the previous show and `f_out` for the rest. Each is observed plays divided by the plays that songs' overall rates predict, pooled over all songs and transitions and weighted by rate*(1-rate) so near-certain staples have no say. The recency probability is multiplied by the factor matching the last show (capped at 1). With no night-to-night memory both factors are about 1 and it reduces to recency, so no selection step is needed. Same 40-tour protocol, difference vs recency in overlap points, 95% interval over tours:
+
+| Regime | Auto-selected | Pooled carry-over |
+|---|---|---|
+| Drift 0.7 (seeds 100-139) | -0.21 (-0.41 to +0.01) | -0.05 (-0.26 to +0.16) |
+| Drift 0 | +0.20 (-0.01 to +0.46) | -0.10 (-0.36 to +0.16) |
+| Rest 0 | +0.07 (-0.30 to +0.46) | -0.27 (-0.72 to +0.19) |
+| Rest 0.5 | +6.99 (+6.04 to +7.89) | +9.67 (+8.83 to +10.54) |
+| Rest 0.8 | +21.91 (+20.86 to +22.90) | +19.74 (+18.90 to +20.53) |
+| Rest 1.0 | +41.95 (+41.23 to +42.64) | +40.47 (+39.92 to +41.09) |
+
+Finding: mixed, and informative. The pooled model is statistically indistinguishable from recency on every no-rest regime (all intervals include 0), so it costs nothing under drift, which is better than carry-over (-0.53) and the selector (-0.21 with an interval touching 0). It beats the selector at moderate rest (+9.7 vs +7.0) because it adapts smoothly instead of committing to one model. At strong rest it falls behind the selector (+19.7 vs +21.9 at rest 0.8, +40.5 vs +42.0 at rest 1.0), because a single shared factor cannot express the per-song structure that per-song carry-over captures. It does not beat the best fixed choice anywhere, and it loses the small drift-0 carry-over gain (+0.45) that per-song carry-over finds. Synthetic tours only.
+
 ### Error analysis
 
 `error_analysis` splits backtest misses into *unreachable* (song never played earlier in the tour, so no history-based model can name it) and *reachable* (seen before, but left out of the prediction), and lists the most-missed and most-wrongly-picked songs. On the synthetic tour (31 shows scored, overlap pooled over all played songs rather than averaged per show, so it differs slightly from the tables above):
@@ -345,6 +360,7 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 - [x] Richer web UI: load your own tour JSON (file or paste) in the browser, predict its next unplayed show, and see a whole-tour backtest at the chosen decay; input validation and the JS backtest are tested under node against the Python `compare`. Nothing is uploaded to a server
 - [x] Rotating-tour regime (bands that rest songs): carry-over beats recency by +8 to +47 points as rest strength grows, and recency drops below plain frequency; synthetic by construction, shown on the site
 - [x] Regime-adaptive model: choose recency or carry-over by inner walk-forward (limits carry-over's drift losses, keeps most of its rest-regime gain, never beats the best fixed choice; shown on the site)
+- [x] Pooled carry-over factor (one shared repeat multiplier, no model selection): ties recency without rest, beats the selector at rest 0.5 (+9.7 vs +7.0), loses to it at rest 0.8 and 1.0; shown on the site
 
 ## Config
 
