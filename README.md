@@ -32,6 +32,7 @@ python3 -m pytest
 | Multi-timescale ensemble | 75% | 76% |
 | Learned stacker (logistic) | 74% | 77% |
 | Recency + decayed position order | 76% | 77% |
+| Debut-aware recency (prior 2) | 76% | 77% |
 
 Recency helps because songs enter and leave rotation. Markov ordering hurts here since mid-set order is random in this data: a reminder to test on real tours before trusting a fancier model.
 
@@ -320,6 +321,14 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 
 **Bring your own tour.** The panel also has a "Use your own tour" section: choose a JSON file or paste it (same shape as `data/sample_tour.json`; `date` and `city` optional, at least 5 shows). It is parsed and validated in the page with `parseTour` (clear errors for bad JSON, missing or empty `songs`, non-string songs), sorted by date when every show has one, and the slider's last position predicts the next, unplayed show. A whole-tour backtest at the chosen decay is shown using `backtestRecency`, which the tests require to equal Python's `evaluate.compare` overlap to 1e-12 (set length given, 5 shows of warm-up). On the synthetic tour at decay 0.85 it reports 76% of songs recovered over 31 shows. Everything runs locally in the browser; nothing is uploaded. No model changed, so no new accuracy claim.
 
+### Debut-aware recency
+
+`RecencyModel` divides a song's decayed plays by the decayed weight of every past show, so a song worked in recently is treated as if it had been absent all tour. `oracle/debut.py` (`DebutRecencyModel`) divides only by the shows since the song's first appearance, plus a prior of 2 pseudo-shows of absence so a song seen once cannot reach probability 1. The prior was fixed at 2 before looking at results.
+
+Result: a tie. On the sample tour it recovers 75.8% of songs against 75.5% for recency (order 77.3% vs 76.5%). Across the 40 synthetic tours (seeds 100-139) the paired difference in overlap is +0.13 points with drift (95% interval -0.03 to +0.30, wins 60% of tours) and +0.07 without (-0.09 to +0.24, wins 35%). Neither interval excludes 0.
+
+A side scan of the prior (0.5, 1, 2, 4) on the same tours: 0.5 is slightly worse without drift (-0.76, interval excludes 0) and a prior of 4 gives +0.17 with drift and +0.21 without, both intervals just above 0. I tried four values and picked the best after the fact, so I treat that as suggestive, not a finding. Likely reason for the small effect: in this generator the late songs ramp up gradually and recency already ranks them near the cut-off. Real tours with sudden debuts are where this could matter. Synthetic data only.
+
 ## How it works (v0.1)
 
 - **Play rate**: fraction of shows a song appears in. High means a staple.
@@ -361,6 +370,7 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 - [x] Rotating-tour regime (bands that rest songs): carry-over beats recency by +8 to +47 points as rest strength grows, and recency drops below plain frequency; synthetic by construction, shown on the site
 - [x] Regime-adaptive model: choose recency or carry-over by inner walk-forward (limits carry-over's drift losses, keeps most of its rest-regime gain, never beats the best fixed choice; shown on the site)
 - [x] Pooled carry-over factor (one shared repeat multiplier, no model selection): ties recency without rest, beats the selector at rest 0.5 (+9.7 vs +7.0), loses to it at rest 0.8 and 1.0; shown on the site
+- [x] Debut-aware recency (normalize by shows since a song's first appearance, with a prior): ties recency (+0.13 points with drift, interval includes 0); shown in the comparison tables
 
 ## Config
 
