@@ -114,3 +114,23 @@ def rotation_sweep(factories: dict, rests, seeds, reference: str, n_shows: int =
         ref = scores[reference]
         out[rest] = {"reference_mean": sum(ref) / len(ref), "models": compare_across_tours(scores, reference)}
     return out
+
+
+def cyclic_sweep(factories: dict, noises, seeds, reference: str, period: int = 3, n_shows: int = 36, min_history: int = 5) -> dict[float, dict]:
+    """Backtest models on cyclic-template tours (see synth.generate_cyclic_tour) at several noise levels.
+
+    Returns {noise: {"reference_mean": mean overlap of the reference, "models": compare_across_tours(...)}}.
+    """
+    from .synth import generate_cyclic_tour
+
+    out = {}
+    for noise in noises:
+        scores: dict[str, list[float]] = {name: [] for name in factories}
+        for seed in seeds:
+            shows = generate_cyclic_tour(seed=seed, n_shows=n_shows, period=period, noise=noise)
+            for name, make in factories.items():
+                s = per_show_overlaps(shows, make, min_history)
+                scores[name].append(sum(s) / len(s))
+        ref = scores[reference]
+        out[noise] = {"reference_mean": sum(ref) / len(ref), "models": compare_across_tours(scores, reference)}
+    return out
