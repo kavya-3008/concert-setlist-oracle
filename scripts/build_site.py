@@ -4,7 +4,7 @@ from html import escape
 from pathlib import Path
 
 from oracle.carryover import CarryoverModel
-from oracle.multitour import rotation_sweep
+from oracle.multitour import cyclic_sweep, rotation_sweep
 from oracle.city import CityModel
 from oracle.data import load_shows
 from oracle.decision import SIZE_RULES, expected_f1_size, size_rule_backtest, threshold_size
@@ -23,6 +23,7 @@ from oracle.multitour import calibrated_sizing_scores, compare_across_tours, siz
 from oracle.position import DecayedPositionModel
 from oracle.recency import RecencyModel
 from oracle.pooled import PooledCarryoverModel
+from oracle.analog import AnalogModel
 from oracle.selector import SelectedModel
 from oracle.significance import compare_to_reference
 from oracle.slots import SlotModel
@@ -41,6 +42,8 @@ _mt = compare_across_tours(tour_scores({'Recency-weighted': RecencyModel, 'Frequ
 mt_rows = ''.join(f"<tr><td>{escape(n)}</td><td>{r['diff']*100:+.2f}</td><td>{r['lo']*100:+.2f} to {r['hi']*100:+.2f}</td><td>{r['win_rate']:.0%}</td></tr>" for n, r in _mt.items())
 _rot = rotation_sweep({'Recency-weighted': RecencyModel, 'Frequency': SetlistModel, 'Carry-over (k=3)': CarryoverModel, 'Auto-selected (recency or carry-over)': SelectedModel, 'Pooled carry-over': PooledCarryoverModel}, [0, 0.5, 0.8, 1.0], range(200, 240), 'Recency-weighted')
 rot_rows = ''.join(f"<tr><td>{rest:g}</td><td>{v['reference_mean']:.1%}</td>" + ''.join(f"<td>{v['models'][n]['diff']*100:+.1f} ({v['models'][n]['lo']*100:+.1f} to {v['models'][n]['hi']*100:+.1f})</td>" for n in ('Frequency', 'Carry-over (k=3)', 'Auto-selected (recency or carry-over)', 'Pooled carry-over')) + "</tr>" for rest, v in _rot.items())
+_cyc = {p: cyclic_sweep({'Recency-weighted': RecencyModel, 'Analog (similar-show successors)': AnalogModel}, [0, 0.1, 0.3], range(300, 340), 'Recency-weighted', period=p) for p in (2, 3, 4)}
+cyc_rows = ''.join(f"<tr><td>{p}</td><td>{nz:g}</td><td>{v['reference_mean']:.1%}</td><td>{v['models']['Analog (similar-show successors)']['diff']*100:+.1f} ({v['models']['Analog (similar-show successors)']['lo']*100:+.1f} to {v['models']['Analog (similar-show successors)']['hi']*100:+.1f})</td><td>{v['models']['Analog (similar-show successors)']['win_rate']:.0%}</td></tr>" for p, sw in _cyc.items() for nz, v in sw.items())
 pairs = list(probability_pairs(shows))
 br = brier(pairs)
 rel = reliability(pairs)
@@ -149,6 +152,8 @@ a{{color:var(--acc)}}.note{{color:var(--mut);font-size:.88rem}}</style></head><b
 <p class="note">Other tables are told the true set length; here the length is forecast first. Recent-weighted forecasts track the synthetic tour's growing sets; the overall mean runs short.</p></div>
 <h2>Choosing the set size by expected F1</h2><div class="card"><table><tr><th>Size rule</th><th>Precision</th><th>Recall</th><th>F1</th><th>Avg size bias</th></tr>{size_rows}</table><p>Across 40 other synthetic tours (F1, difference vs the decayed-length pipeline, 95% interval over tours):</p><table><tr><th>Size rule</th><th>Mean diff (points)</th><th>Tours it wins</th></tr>{sz_rows}</table>
 <p class="note">No length forecast: songs are ranked by recency probability and the count that maximises expected F1 is taken. It over-predicts by about 2.6 songs and wins on F1 because recall gains outweigh the precision loss. Synthetic tour; compare with the length-forecast table above (best F1 75.5%).</p><p class="note">Recalibrated sizing: {calsize_txt}</p></div>
+<h2>Does the tour repeat a cycle? An analog model</h2><div class="card"><p style="margin-top:0">The analog model finds earlier shows similar to the latest one and predicts what followed them, blended 50/50 with recency. Test tours here cycle through a few setlist templates (A, B, C, A, ...) with a share of songs swapped at random (noise). 40 synthetic tours per row; difference vs recency in overlap points with a 95% interval over tours.</p><table><tr><th>Cycle length</th><th>Noise</th><th>Recency overlap</th><th>Analog vs recency</th><th>Tours won</th></tr>{cyc_rows}</table>
+<p class="note">Synthetic by construction: the generator has the cycle the model looks for. On the drift tours and the sample tour the analog model ties recency (about 0 points), so it costs nothing when there is no cycle.</p></div>
 <h2>Where do the misses come from?</h2><div class="card"><p style="margin-top:0">The recency model recovers {ea['overlap']:.0%} of played songs (pooled over {ea['shows_scored']} shows). Only songs never played earlier are out of reach, and that caps recovery at {ea['ceiling']:.0%}; just {ea['unreachable_share']:.0%} of misses are of that kind. The rest are rotation errors: songs it knew about but left out.</p>
 <div class="grid"><div><table><tr><th>Most often missed</th><th>Shows</th></tr>{miss_rows}</table></div><div><table><tr><th>Most often wrongly picked</th><th>Shows</th></tr>{spur_rows}</table></div></div></div>
 <h2>Do the surprise picks land?</h2><div class="card"><table><tr><th>Ranking rule</th><th>Top-5 actually played</th><th>Random rotating song</th></tr>{sur_rows}</table>

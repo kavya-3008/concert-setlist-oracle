@@ -308,6 +308,26 @@ The 6.5-point edge above rested on 155 picks from one tour. `surprise_lifts` in 
 
 Finding: the suggestive single-tour result is confirmed, and it is smaller than first measured (+3.8 points, not +6.5). Recency-probability ranking beats a random rotating pick on all 40 tours, with or without drift. The old "due" rule is reliably worse than random (slightly with drift, badly without), and longest-gap is no better than random with drift and badly worse without. The lesson is that "absent for a while" signals a song is leaving rotation, not that it is overdue, at least in this generator. Caveat: synthetic tours only; a real band with a genuine rotation cycle could reverse this. `SetlistModel.surprise_candidates` is still unchanged.
 
+### Analog model: do similar shows predict what comes next?
+
+`AnalogModel` (`oracle/analog.py`) finds earlier shows that looked like the latest one (Jaccard similarity, raised to the 4th power), averages the shows that followed them, and blends that 50/50 with the recency probability. It targets bands that cycle through setlist templates, which neither recency nor carry-over can see. `generate_cyclic_tour` makes such tours: `period` fixed templates used in turn, with each song swapped for a random other song with probability `noise`. The blend, sharpness and decay were fixed before testing (I did try sharpness 1 and blend 0.25 as sensitivity checks; they were worse on the rest regimes and slightly worse on drift tours, so I kept the defaults). 40 tours per row (seeds 300-339), difference vs recency in overlap points, 95% interval over tours:
+
+| Cycle length | Noise | Recency overlap | Analog vs recency | Tours won |
+|---|---|---|---|---|
+| 2 | 0 | 56.9% | +43.12 (+40.00 to +46.56) | 100% |
+| 2 | 0.1 | 66.4% | +24.45 (+22.14 to +27.13) | 100% |
+| 2 | 0.3 | 65.8% | +3.30 (+2.36 to +4.18) | 88% |
+| 3 | 0 | 74.9% | +24.50 (+22.40 to +26.68) | 98% |
+| 3 | 0.1 | 71.0% | +15.25 (+13.47 to +17.11) | 98% |
+| 3 | 0.3 | 62.4% | +3.30 (+2.61 to +4.03) | 92% |
+| 4 | 0 | 65.2% | +33.08 (+30.25 to +35.96) | 100% |
+| 4 | 0.1 | 65.3% | +18.74 (+16.67 to +20.94) | 100% |
+| 4 | 0.3 | 61.2% | +2.80 (+2.19 to +3.45) | 88% |
+
+Where there is no cycle it does no harm: on the 40 drift tours (seeds 100-139) it differs from recency by -0.03 (-0.33 to +0.25) points, with no drift +0.01 (-0.21 to +0.25), and on the sample tour it recovers 75.4% vs 75.5%. It also helps on the rest regime from earlier, since "what followed a similar show" captures rest too: +4.28 (+3.62 to +4.94) at rest 0.5, +13.69 at rest 0.8, +40.26 at rest 1.0 (for comparison, per-song carry-over gets +8.0, +23.4 and +46.9 at those rest levels, the selector +7.0, +21.9 and +42.0, and the pooled factor +9.7, +19.7 and +40.5, so analog is the weakest of the rest-aware models except at rest 1.0, where it is level with the pooled factor).
+
+Finding: a clear win where the structure exists, a tie where it does not. The gains are large because the generator contains exactly the cycle being searched for, so they say what the idea can do, not that real tours cycle. Real tours may have no template cycle at all; the transferable result is that the model is safe (ties recency) when the cycle is absent. Synthetic tours only.
+
 ### Explanations ("why this song?")
 
 `oracle/explain.py` gathers per-pick evidence from the shows (play count, recent appearances, shows since last played, recency-weighted probability) and renders it as a sentence. `TemplateExplainer` works offline and is what the site uses. `GeminiExplainer` asks an LLM to rephrase the same facts, takes an injectable `generate` callable, and falls back to the template when there is no `GEMINI_API_KEY` or the call fails. Because the numbers come from code, not from the model, an explanation cannot invent statistics.
@@ -369,3 +389,4 @@ Copy `.env.example` to `.env` and add `GEMINI_API_KEY`. The key is read from the
 ## Live site
 
 https://kavya-3008.github.io/concert-setlist-oracle/ (regenerate with `PYTHONPATH=. python3 scripts/build_site.py`)
+- [x] Analog model (successors of similar shows) on cyclic-template tours: +3 to +43 points over recency when a cycle exists, ties recency on drift tours and the sample tour; shown on the site

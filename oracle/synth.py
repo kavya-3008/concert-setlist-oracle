@@ -67,3 +67,33 @@ def generate_rotating_tour(seed: int = 1, n_shows: int = 36, rest: float = 0.8, 
         songs = ("Open Windows", *chosen, "Everyone Sings")
         shows.append(Show(f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}", CITIES[i % len(CITIES)], songs))
     return shows
+
+
+def generate_cyclic_tour(seed: int = 1, n_shows: int = 36, period: int = 3, noise: float = 0.1, n_play: int = 6) -> list[Show]:
+    """Synthetic tour for a band that cycles through `period` setlist templates (fictional, not real).
+
+    Each template is a fixed subset of `n_play` of 14 rotating songs, used in turn (A, B, C, A, ...).
+    Every slot is then perturbed: each song is swapped for a random other rotating song with
+    probability `noise` (0 = exact repeats). No drift; the only structure is the cycle.
+    """
+    if n_shows < 2:
+        raise ValueError("need at least 2 shows")
+    if period < 1:
+        raise ValueError("period must be >= 1")
+    if not 0 <= noise <= 1:
+        raise ValueError("noise must be in [0, 1]")
+    if not 0 < n_play < len(ROTATING):
+        raise ValueError("n_play out of range")
+    rng = random.Random(seed)
+    templates = [rng.sample(ROTATING, n_play) for _ in range(period)]
+    shows = []
+    for i in range(n_shows):
+        chosen: list[str] = []
+        for s in templates[i % period]:
+            if rng.random() < noise:
+                s = rng.choice([r for r in ROTATING if r not in chosen and r not in templates[i % period]] or [s])
+            chosen.append(s)
+        rng.shuffle(chosen)
+        songs = ("Open Windows", *chosen, "Everyone Sings")
+        shows.append(Show(f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}", CITIES[i % len(CITIES)], songs))
+    return shows
