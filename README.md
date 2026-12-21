@@ -35,6 +35,21 @@ python3 -m pytest
 
 Recency helps because songs enter and leave rotation. Markov ordering hurts here since mid-set order is random in this data: a reminder to test on real tours before trusting a fancier model.
 
+### Naive baselines (do the models beat copying recent shows?)
+
+Overlap versus the recency model, in points, 40 synthetic tours per row (95% interval over tours):
+
+| Regime | Frequency | Repeat last show | Last 5 shows |
+|---|---|---|---|
+| Drift 0.7 | -3.8 (-4.2 to -3.4) | -2.2 (-2.5 to -1.9) | -0.4 (-0.7 to -0.0) |
+| Stationary | -1.1 (-1.4 to -0.7) | -2.9 (-3.3 to -2.4) | -0.1 (-0.3 to +0.2) |
+| Rotating, rest 0.8 | +6.1 (+5.3 to +6.9) | -9.2 (-9.8 to -8.4) | +2.6 (+2.0 to +3.2) |
+| Rotating, rest 1.0 | +14.0 (+13.2 to +14.7) | -9.6 (-10.1 to -9.0) | +6.8 (+6.3 to +7.4) |
+| Cyclic, period 3, noise 0 | +1.0 (+0.5 to +1.6) | -17.3 (-18.9 to -15.7) | +0.0 (+0.0 to +0.0) |
+| Cyclic, period 3, noise 0.3 | +1.7 (+1.1 to +2.2) | -5.9 (-6.8 to -5.1) | -1.2 (-1.6 to -0.8) |
+
+Repeating the last show never beats recency. The unweighted last-5 window essentially ties recency on drift and stationary tours, so recency's exponential weighting buys little over a short window there; where songs are rested it wins because recency's longer memory dilutes the rest effect. Synthetic data only; the 0.85 decay was not retuned per regime, so part of the rotating-tour gap is a decay mismatch rather than a window-versus-exponential difference.
+
 ### Recalibration (isotonic)
 
 The reliability table showed the recency model is underconfident for rare songs (predicted ~7%, played ~28%) and overconfident for staples (predicted ~98%, played ~92%). An isotonic calibrator (pool-adjacent-violators) fixes that shape. To avoid leaking, each held-out show is recalibrated using only earlier held-out folds, and the first 3 folds are skipped as warm-up (464 song-show cases scored).
@@ -381,6 +396,7 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 - [x] Rotating-tour regime (bands that rest songs): carry-over beats recency by +8 to +47 points as rest strength grows, and recency drops below plain frequency; synthetic by construction, shown on the site
 - [x] Regime-adaptive model: choose recency or carry-over by inner walk-forward (limits carry-over's drift losses, keeps most of its rest-regime gain, never beats the best fixed choice; shown on the site)
 - [x] Pooled carry-over factor (one shared repeat multiplier, no model selection): ties recency without rest, beats the selector at rest 0.5 (+9.7 vs +7.0), loses to it at rest 0.8 and 1.0; shown on the site
+- [x] Naive floor baselines (repeat last show, unweighted last-5 window) across drift, stationary, rotating and cyclic regimes: repeating the last show is always worse than recency (-2 to -17 points); the last-5 window is within 0.4 points of recency on drift/stationary tours, +2.6 to +6.8 on rotating tours, -1.2 on noisy cyclic tours; shown on the site
 
 ## Config
 

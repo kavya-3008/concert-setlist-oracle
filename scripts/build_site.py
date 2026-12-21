@@ -24,6 +24,7 @@ from oracle.position import DecayedPositionModel
 from oracle.recency import RecencyModel
 from oracle.pooled import PooledCarryoverModel
 from oracle.analog import AnalogModel
+from oracle.naive import LastKModel, LastShowModel
 from oracle.selector import SelectedModel
 from oracle.significance import compare_to_reference
 from oracle.slots import SlotModel
@@ -44,6 +45,16 @@ _rot = rotation_sweep({'Recency-weighted': RecencyModel, 'Frequency': SetlistMod
 rot_rows = ''.join(f"<tr><td>{rest:g}</td><td>{v['reference_mean']:.1%}</td>" + ''.join(f"<td>{v['models'][n]['diff']*100:+.1f} ({v['models'][n]['lo']*100:+.1f} to {v['models'][n]['hi']*100:+.1f})</td>" for n in ('Frequency', 'Carry-over (k=3)', 'Auto-selected (recency or carry-over)', 'Pooled carry-over')) + "</tr>" for rest, v in _rot.items())
 _cyc = {p: cyclic_sweep({'Recency-weighted': RecencyModel, 'Analog (similar-show successors)': AnalogModel}, [0, 0.1, 0.3], range(300, 340), 'Recency-weighted', period=p) for p in (2, 3, 4)}
 cyc_rows = ''.join(f"<tr><td>{p}</td><td>{nz:g}</td><td>{v['reference_mean']:.1%}</td><td>{v['models']['Analog (similar-show successors)']['diff']*100:+.1f} ({v['models']['Analog (similar-show successors)']['lo']*100:+.1f} to {v['models']['Analog (similar-show successors)']['hi']*100:+.1f})</td><td>{v['models']['Analog (similar-show successors)']['win_rate']:.0%}</td></tr>" for p, sw in _cyc.items() for nz, v in sw.items())
+_NV = {'Recency-weighted': RecencyModel, 'Repeat last show': LastShowModel, 'Last 5 shows': LastKModel, 'Frequency': SetlistModel}
+_nv_names = ('Frequency', 'Repeat last show', 'Last 5 shows')
+_nv_regimes = [('Drift tours (drift 0.7)', compare_across_tours(tour_scores(_NV, range(100, 140), drift=0.7), 'Recency-weighted'), None),
+               ('Stationary tours (drift 0)', compare_across_tours(tour_scores(_NV, range(100, 140), drift=0.0), 'Recency-weighted'), None)]
+_nv_rows_src = list(_nv_regimes)
+for _rest, _v in rotation_sweep(_NV, [0.8, 1.0], range(200, 240), 'Recency-weighted').items():
+    _nv_rows_src.append((f'Rotating tours (rest {_rest:g})', _v['models'], None))
+for _nz, _v in cyclic_sweep(_NV, [0, 0.3], range(300, 340), 'Recency-weighted', period=3).items():
+    _nv_rows_src.append((f'Cyclic tours (period 3, noise {_nz:g})', _v['models'], None))
+nv_rows = ''.join(f"<tr><td>{escape(lbl)}</td>" + ''.join(f"<td>{m[n]['diff']*100:+.1f} ({m[n]['lo']*100:+.1f} to {m[n]['hi']*100:+.1f})</td>" for n in _nv_names) + "</tr>" for lbl, m, _ in _nv_rows_src)
 pairs = list(probability_pairs(shows))
 br = brier(pairs)
 rel = reliability(pairs)
@@ -154,6 +165,8 @@ a{{color:var(--acc)}}.note{{color:var(--mut);font-size:.88rem}}</style></head><b
 <p class="note">No length forecast: songs are ranked by recency probability and the count that maximises expected F1 is taken. It over-predicts by about 2.6 songs and wins on F1 because recall gains outweigh the precision loss. Synthetic tour; compare with the length-forecast table above (best F1 75.5%).</p><p class="note">Recalibrated sizing: {calsize_txt}</p></div>
 <h2>Does the tour repeat a cycle? An analog model</h2><div class="card"><p style="margin-top:0">The analog model finds earlier shows similar to the latest one and predicts what followed them, blended 50/50 with recency. Test tours here cycle through a few setlist templates (A, B, C, A, ...) with a share of songs swapped at random (noise). 40 synthetic tours per row; difference vs recency in overlap points with a 95% interval over tours.</p><table><tr><th>Cycle length</th><th>Noise</th><th>Recency overlap</th><th>Analog vs recency</th><th>Tours won</th></tr>{cyc_rows}</table>
 <p class="note">Synthetic by construction: the generator has the cycle the model looks for. On the drift tours and the sample tour the analog model ties recency (about 0 points), so it costs nothing when there is no cycle.</p></div>
+<h2>Do we beat copying recent shows? Naive baselines</h2><div class="card"><p style="margin-top:0">Two floors: repeat the previous show, or take the songs most common in the last 5 shows (an unweighted window). Difference in song overlap versus the recency model, in points, with a 95% interval over 40 synthetic tours per row.</p><table><tr><th>Regime</th><th>Frequency</th><th>Repeat last show</th><th>Last 5 shows</th></tr>{nv_rows}</table>
+<p class="note">Repeating the last show is always worse or no better than recency, so the statistical models are earning their keep. The plain last-5 window, though, comes within about half a point of recency on drift and stationary tours, and beats it by 2.6 to 6.8 points on rotating tours (where recency's longer memory dilutes the rest effect). Synthetic tours only.</p></div>
 <h2>Where do the misses come from?</h2><div class="card"><p style="margin-top:0">The recency model recovers {ea['overlap']:.0%} of played songs (pooled over {ea['shows_scored']} shows). Only songs never played earlier are out of reach, and that caps recovery at {ea['ceiling']:.0%}; just {ea['unreachable_share']:.0%} of misses are of that kind. The rest are rotation errors: songs it knew about but left out.</p>
 <div class="grid"><div><table><tr><th>Most often missed</th><th>Shows</th></tr>{miss_rows}</table></div><div><table><tr><th>Most often wrongly picked</th><th>Shows</th></tr>{spur_rows}</table></div></div></div>
 <h2>Do the surprise picks land?</h2><div class="card"><table><tr><th>Ranking rule</th><th>Top-5 actually played</th><th>Random rotating song</th></tr>{sur_rows}</table>
