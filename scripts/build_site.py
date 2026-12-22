@@ -17,6 +17,7 @@ from oracle.errors import error_analysis
 from oracle.explain import gather_evidence, TemplateExplainer
 from oracle.evaluate import compare
 from oracle.length import LENGTH_FORECASTERS, length_backtest
+from oracle.learning_curve import learning_curve
 from oracle.markov import MarkovModel
 from oracle.model import SetlistModel
 from oracle.multitour import calibrated_sizing_scores, compare_across_tours, sizing_scores, surprise_lifts, tour_scores
@@ -55,6 +56,9 @@ for _rest, _v in rotation_sweep(_NV, [0.8, 1.0], range(200, 240), 'Recency-weigh
 for _nz, _v in cyclic_sweep(_NV, [0, 0.3], range(300, 340), 'Recency-weighted', period=3).items():
     _nv_rows_src.append((f'Cyclic tours (period 3, noise {_nz:g})', _v['models'], None))
 nv_rows = ''.join(f"<tr><td>{escape(lbl)}</td>" + ''.join(f"<td>{m[n]['diff']*100:+.1f} ({m[n]['lo']*100:+.1f} to {m[n]['hi']*100:+.1f})</td>" for n in _nv_names) + "</tr>" for lbl, m, _ in _nv_rows_src)
+_LC_B = [(2, 4), (5, 9), (10, 19), (20, 35)]
+_LC_M = {'Frequency': SetlistModel, 'Recency-weighted': RecencyModel, 'Last 5 shows': LastKModel, 'Repeat last show': LastShowModel}
+lc_rows = ''.join(f"<tr><td>{'Drift 0.7' if _d else 'Stationary'}</td><td>{escape(n)}</td>" + ''.join(f"<td>{x:.1%}</td>" for x in v) + "</tr>" for _d in (0.7, 0.0) for n, v in learning_curve(_LC_M, range(100, 140), _LC_B, drift=_d).items())
 pairs = list(probability_pairs(shows))
 br = brier(pairs)
 rel = reliability(pairs)
@@ -167,6 +171,8 @@ a{{color:var(--acc)}}.note{{color:var(--mut);font-size:.88rem}}</style></head><b
 <p class="note">Synthetic by construction: the generator has the cycle the model looks for. On the drift tours and the sample tour the analog model ties recency (about 0 points), so it costs nothing when there is no cycle.</p></div>
 <h2>Do we beat copying recent shows? Naive baselines</h2><div class="card"><p style="margin-top:0">Two floors: repeat the previous show, or take the songs most common in the last 5 shows (an unweighted window). Difference in song overlap versus the recency model, in points, with a 95% interval over 40 synthetic tours per row.</p><table><tr><th>Regime</th><th>Frequency</th><th>Repeat last show</th><th>Last 5 shows</th></tr>{nv_rows}</table>
 <p class="note">Repeating the last show is always worse or no better than recency, so the statistical models are earning their keep. The plain last-5 window, though, comes within about half a point of recency on drift and stationary tours, and beats it by 2.6 to 6.8 points on rotating tours (where recency's longer memory dilutes the rest effect). Synthetic tours only.</p></div>
+<h2>How much history is enough? Cold start</h2><div class="card"><p style="margin-top:0">Song overlap by the number of earlier shows available, averaged over 40 synthetic tours (every fold from the third show on).</p><table><tr><th>Tours</th><th>Model</th><th>2-4 shows</th><th>5-9</th><th>10-19</th><th>20-35</th></tr>{lc_rows}</table>
+<p class="note">With drift, plain frequency gets worse as history piles up (old shows dilute the recent rotation) while recency holds its level, so the recency advantage grows from under a point to about 7 points. Without drift all models are within a few points everywhere. History size is also tour position here (late shows have an encore and more songs), so compare models within a column, not columns with each other.</p></div>
 <h2>Where do the misses come from?</h2><div class="card"><p style="margin-top:0">The recency model recovers {ea['overlap']:.0%} of played songs (pooled over {ea['shows_scored']} shows). Only songs never played earlier are out of reach, and that caps recovery at {ea['ceiling']:.0%}; just {ea['unreachable_share']:.0%} of misses are of that kind. The rest are rotation errors: songs it knew about but left out.</p>
 <div class="grid"><div><table><tr><th>Most often missed</th><th>Shows</th></tr>{miss_rows}</table></div><div><table><tr><th>Most often wrongly picked</th><th>Shows</th></tr>{spur_rows}</table></div></div></div>
 <h2>Do the surprise picks land?</h2><div class="card"><table><tr><th>Ranking rule</th><th>Top-5 actually played</th><th>Random rotating song</th></tr>{sur_rows}</table>
