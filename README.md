@@ -35,6 +35,19 @@ python3 -m pytest
 
 Recency helps because songs enter and leave rotation. Markov ordering hurts here since mid-set order is random in this data: a reminder to test on real tours before trusting a fancier model.
 
+### Cold start: how much history is enough?
+
+Song overlap by number of earlier shows, 40 synthetic tours (`oracle/learning_curve.py`). With drift 0.7, columns are 2-4 / 5-9 / 10-19 / 20-35 shows:
+
+| Model | 2-4 | 5-9 | 10-19 | 20-35 |
+|---|---|---|---|---|
+| Frequency | 76.9% | 75.0% | 72.0% | 69.7% |
+| Recency | 77.3% | 74.6% | 72.7% | 76.7% |
+| Last 5 shows | 76.9% | 74.7% | 71.9% | 76.4% |
+| Repeat last show | 76.8% | 72.2% | 71.6% | 73.9% |
+
+Frequency gets worse with more history under drift (old shows dilute the current rotation); recency does not, so its advantage grows from +0.4 to +7.0 points. Without drift, all models sit at 74-79%, and frequency is flat at about 77% from 10 shows on. Caveat: history size equals tour position here (later shows gain an encore), so only compare models within a column. No single bucket has a significance test; these are means over 40 tours.
+
 ### Naive baselines (do the models beat copying recent shows?)
 
 Overlap versus the recency model, in points, 40 synthetic tours per row (95% interval over tours):
@@ -397,6 +410,7 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 - [x] Regime-adaptive model: choose recency or carry-over by inner walk-forward (limits carry-over's drift losses, keeps most of its rest-regime gain, never beats the best fixed choice; shown on the site)
 - [x] Pooled carry-over factor (one shared repeat multiplier, no model selection): ties recency without rest, beats the selector at rest 0.5 (+9.7 vs +7.0), loses to it at rest 0.8 and 1.0; shown on the site
 - [x] Naive floor baselines (repeat last show, unweighted last-5 window) across drift, stationary, rotating and cyclic regimes: repeating the last show is always worse than recency (-2 to -17 points); the last-5 window is within 0.4 points of recency on drift/stationary tours, +2.6 to +6.8 on rotating tours, -1.2 on noisy cyclic tours; shown on the site
+- [x] Cold-start learning curve: overlap by history size (2-4, 5-9, 10-19, 20-35 shows) over 40 tours; with drift, frequency falls from 76.9% to 69.7% as history grows while recency stays at 74-77%; shown on the site
 
 ## Config
 
