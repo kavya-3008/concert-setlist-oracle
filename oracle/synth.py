@@ -97,3 +97,30 @@ def generate_cyclic_tour(seed: int = 1, n_shows: int = 36, period: int = 3, nois
         songs = ("Open Windows", *chosen, "Everyone Sings")
         shows.append(Show(f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}", CITIES[i % len(CITIES)], songs))
     return shows
+
+
+def generate_shift_tour(seed: int = 1, n_shows: int = 36, shift_at: int = 18, n_play: int = 6, overlap: int = 2, pool_size: int = 8) -> list[Show]:
+    """Synthetic tour with one abrupt setlist overhaul, e.g. a new tour leg (fictional, not real).
+
+    Before `shift_at` each show draws `n_play` songs from one pool of `pool_size` rotating songs; from
+    `shift_at` on, from a second pool sharing only `overlap` songs with the first. Fixed opener/closer.
+    No gradual drift: the only structure is the single change point.
+    """
+    if n_shows < 2:
+        raise ValueError("need at least 2 shows")
+    if not 0 < shift_at < n_shows:
+        raise ValueError("shift_at must fall inside the tour")
+    if not 0 < n_play <= pool_size:
+        raise ValueError("n_play must be in (0, pool_size]")
+    if not 0 <= overlap <= pool_size or 2 * pool_size - overlap > len(ROTATING):
+        raise ValueError("overlap/pool_size out of range")
+    rng = random.Random(seed)
+    songs_all = rng.sample(ROTATING, 2 * pool_size - overlap)
+    pool_a = songs_all[:pool_size]
+    pool_b = songs_all[pool_size - overlap :]  # shares the last `overlap` songs of pool A
+    shows = []
+    for i in range(n_shows):
+        chosen = rng.sample(pool_a if i < shift_at else pool_b, n_play)
+        songs = ("Open Windows", *chosen, "Everyone Sings")
+        shows.append(Show(f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}", CITIES[i % len(CITIES)], songs))
+    return shows

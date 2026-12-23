@@ -4,7 +4,8 @@ from html import escape
 from pathlib import Path
 
 from oracle.carryover import CarryoverModel
-from oracle.multitour import cyclic_sweep, rotation_sweep
+from oracle.multitour import cyclic_sweep, rotation_sweep, shift_sweep
+from oracle.changepoint import ChangePointModel
 from oracle.city import CityModel
 from oracle.data import load_shows
 from oracle.decision import SIZE_RULES, expected_f1_size, size_rule_backtest, threshold_size
@@ -56,6 +57,8 @@ for _rest, _v in rotation_sweep(_NV, [0.8, 1.0], range(200, 240), 'Recency-weigh
 for _nz, _v in cyclic_sweep(_NV, [0, 0.3], range(300, 340), 'Recency-weighted', period=3).items():
     _nv_rows_src.append((f'Cyclic tours (period 3, noise {_nz:g})', _v['models'], None))
 nv_rows = ''.join(f"<tr><td>{escape(lbl)}</td>" + ''.join(f"<td>{m[n]['diff']*100:+.1f} ({m[n]['lo']*100:+.1f} to {m[n]['hi']*100:+.1f})</td>" for n in _nv_names) + "</tr>" for lbl, m, _ in _nv_rows_src)
+_sh = shift_sweep({'Recency-weighted': RecencyModel, 'Frequency': SetlistModel, 'Recency, auto-tuned decay': TunedRecencyModel, 'Change-point recency': ChangePointModel}, [12, 18, 24], range(400, 440), 'Recency-weighted')
+sh_rows = ''.join(f"<tr><td>show {k}</td><td>{v['reference_mean']:.1%}</td>" + ''.join(f"<td>{v['models'][n]['diff']*100:+.1f} ({v['models'][n]['lo']*100:+.1f} to {v['models'][n]['hi']*100:+.1f})</td>" for n in ('Frequency', 'Recency, auto-tuned decay', 'Change-point recency')) + "</tr>" for k, v in _sh.items())
 _LC_B = [(2, 4), (5, 9), (10, 19), (20, 35)]
 _LC_M = {'Frequency': SetlistModel, 'Recency-weighted': RecencyModel, 'Last 5 shows': LastKModel, 'Repeat last show': LastShowModel}
 lc_rows = ''.join(f"<tr><td>{'Drift 0.7' if _d else 'Stationary'}</td><td>{escape(n)}</td>" + ''.join(f"<td>{x:.1%}</td>" for x in v) + "</tr>" for _d in (0.7, 0.0) for n, v in learning_curve(_LC_M, range(100, 140), _LC_B, drift=_d).items())
@@ -171,6 +174,8 @@ a{{color:var(--acc)}}.note{{color:var(--mut);font-size:.88rem}}</style></head><b
 <p class="note">Synthetic by construction: the generator has the cycle the model looks for. On the drift tours and the sample tour the analog model ties recency (about 0 points), so it costs nothing when there is no cycle.</p></div>
 <h2>Do we beat copying recent shows? Naive baselines</h2><div class="card"><p style="margin-top:0">Two floors: repeat the previous show, or take the songs most common in the last 5 shows (an unweighted window). Difference in song overlap versus the recency model, in points, with a 95% interval over 40 synthetic tours per row.</p><table><tr><th>Regime</th><th>Frequency</th><th>Repeat last show</th><th>Last 5 shows</th></tr>{nv_rows}</table>
 <p class="note">Repeating the last show is always worse or no better than recency, so the statistical models are earning their keep. The plain last-5 window, though, comes within about half a point of recency on drift and stationary tours, and beats it by 2.6 to 6.8 points on rotating tours (where recency's longer memory dilutes the rest effect). Synthetic tours only.</p></div>
+<h2>What if the band overhauls the set? Change-point recency</h2><div class="card"><p style="margin-top:0">Synthetic tours where the setlist pool switches abruptly at one show (a new tour leg; the two pools share 2 of 8 songs). Change-point recency restarts its history when two shows in a row overlap its prediction by under 60%. Difference vs plain recency in overlap points, 95% interval over 40 tours.</p><table><tr><th>Overhaul at</th><th>Recency overlap</th><th>Frequency</th><th>Auto-tuned decay</th><th>Change-point</th></tr>{sh_rows}</table>
+<p class="note">Synthetic by construction. Change-point restarts win on every tour, but auto-tuned decay gets most of the same gain without detecting anything (it simply picks a faster decay), so the extra is about 0.4 points. On drift and stationary tours change-point ties recency (never worse than 0.1 points).</p></div>
 <h2>How much history is enough? Cold start</h2><div class="card"><p style="margin-top:0">Song overlap by the number of earlier shows available, averaged over 40 synthetic tours (every fold from the third show on).</p><table><tr><th>Tours</th><th>Model</th><th>2-4 shows</th><th>5-9</th><th>10-19</th><th>20-35</th></tr>{lc_rows}</table>
 <p class="note">With drift, plain frequency gets worse as history piles up (old shows dilute the recent rotation) while recency holds its level, so the recency advantage grows from under a point to about 7 points. Without drift all models are within a few points everywhere. History size is also tour position here (late shows have an encore and more songs), so compare models within a column, not columns with each other.</p></div>
 <h2>Where do the misses come from?</h2><div class="card"><p style="margin-top:0">The recency model recovers {ea['overlap']:.0%} of played songs (pooled over {ea['shows_scored']} shows). Only songs never played earlier are out of reach, and that caps recovery at {ea['ceiling']:.0%}; just {ea['unreachable_share']:.0%} of misses are of that kind. The rest are rotation errors: songs it knew about but left out.</p>
