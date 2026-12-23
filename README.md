@@ -35,6 +35,18 @@ python3 -m pytest
 
 Recency helps because songs enter and leave rotation. Markov ordering hurts here since mid-set order is random in this data: a reminder to test on real tours before trusting a fancier model.
 
+### Abrupt setlist overhaul: does a change-point restart help?
+
+`oracle/changepoint.py`, synthetic tours with one overhaul (`generate_shift_tour`: the song pool switches at show 12, 18 or 24 and the two pools share 2 of 8 songs). The model restarts its recency history when two consecutive shows overlap its prediction by under 60%; threshold and patience were fixed in advance, not tuned. 40 tours per row (seeds 400-439), difference in overlap points vs recency with a 95% bootstrap interval over tours:
+
+| Overhaul at | Recency overlap | Frequency | Auto-tuned decay | Change-point |
+|---|---|---|---|---|
+| show 12 | 76.5% | -10.8 | +2.3 (1.8 to 2.8) | +2.7 (2.4 to 3.0) |
+| show 18 | 75.9% | -16.1 | +2.7 (2.3 to 3.2) | +3.1 (2.9 to 3.3) |
+| show 24 | 75.6% | -9.7 | +2.9 (2.4 to 3.4) | +3.3 (3.1 to 3.5) |
+
+Change-point beats plain recency on all 40 tours at every position. Honest caveat: auto-tuned decay already recovers most of that (+2.3 to +2.9), so detecting the change adds only about 0.4 points. With no overhaul it is a wash: on the drift tours the difference is -0.02 points (interval -0.06 to 0), on stationary tours exactly 0. A sensitivity check with threshold 0.5 gave a smaller gain (+1.0 to +1.7 over recency) and 0.7 matched 0.6, so the detector is somewhat threshold-sensitive. The shift is synthetic and abrupt by construction; real tours will need real data to say whether overhauls look like this.
+
 ### Cold start: how much history is enough?
 
 Song overlap by number of earlier shows, 40 synthetic tours (`oracle/learning_curve.py`). With drift 0.7, columns are 2-4 / 5-9 / 10-19 / 20-35 shows:
@@ -411,6 +423,7 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 - [x] Pooled carry-over factor (one shared repeat multiplier, no model selection): ties recency without rest, beats the selector at rest 0.5 (+9.7 vs +7.0), loses to it at rest 0.8 and 1.0; shown on the site
 - [x] Naive floor baselines (repeat last show, unweighted last-5 window) across drift, stationary, rotating and cyclic regimes: repeating the last show is always worse than recency (-2 to -17 points); the last-5 window is within 0.4 points of recency on drift/stationary tours, +2.6 to +6.8 on rotating tours, -1.2 on noisy cyclic tours; shown on the site
 - [x] Cold-start learning curve: overlap by history size (2-4, 5-9, 10-19, 20-35 shows) over 40 tours; with drift, frequency falls from 76.9% to 69.7% as history grows while recency stays at 74-77%; shown on the site
+- [x] Change-point recency for abrupt setlist overhauls (new tour leg): restarts history after two low-overlap shows; +2.7 to +3.3 points over recency on every one of 40 shift tours, but only ~0.4 to 0.5 over auto-tuned decay, and ties recency without a shift; shown on the site
 
 ## Config
 

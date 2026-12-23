@@ -134,3 +134,23 @@ def cyclic_sweep(factories: dict, noises, seeds, reference: str, period: int = 3
         ref = scores[reference]
         out[noise] = {"reference_mean": sum(ref) / len(ref), "models": compare_across_tours(scores, reference)}
     return out
+
+
+def shift_sweep(factories: dict, shift_points, seeds, reference: str, n_shows: int = 36, min_history: int = 5) -> dict[int, dict]:
+    """Backtest models on abrupt-overhaul tours (see synth.generate_shift_tour) with the shift at several shows.
+
+    Returns {shift_at: {"reference_mean": ..., "models": compare_across_tours(...)}}.
+    """
+    from .synth import generate_shift_tour
+
+    out = {}
+    for shift_at in shift_points:
+        scores: dict[str, list[float]] = {name: [] for name in factories}
+        for seed in seeds:
+            shows = generate_shift_tour(seed=seed, n_shows=n_shows, shift_at=shift_at)
+            for name, make in factories.items():
+                s = per_show_overlaps(shows, make, min_history)
+                scores[name].append(sum(s) / len(s))
+        ref = scores[reference]
+        out[shift_at] = {"reference_mean": sum(ref) / len(ref), "models": compare_across_tours(scores, reference)}
+    return out
