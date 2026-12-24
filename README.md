@@ -47,6 +47,18 @@ Recency helps because songs enter and leave rotation. Markov ordering hurts here
 
 Change-point beats plain recency on all 40 tours at every position. Honest caveat: auto-tuned decay already recovers most of that (+2.3 to +2.9), so detecting the change adds only about 0.4 points. With no overhaul it is a wash: on the drift tours the difference is -0.02 points (interval -0.06 to 0), on stationary tours exactly 0. A sensitivity check with threshold 0.5 gave a smaller gain (+1.0 to +1.7 over recency) and 0.7 matched 0.6, so the detector is somewhat threshold-sensitive. The shift is synthetic and abrupt by construction; real tours will need real data to say whether overhauls look like this.
 
+### Is recency too noisy? Shrink toward the all-time rate
+
+`oracle/shrunk.py`: p = (decayed count + s x all-time rate) / (decayed weight + s), so s = 0 is plain recency. Difference vs recency in overlap points (95% interval over 40 synthetic tours):
+
+| Regime | s=1 | s=2 | s=5 |
+|---|---|---|---|
+| Drift 0.7 | -0.18 (-0.31 to -0.06) | -0.29 (-0.44 to -0.15) | -0.72 (-0.96 to -0.49) |
+| Stationary | -0.08 (-0.20 to +0.04) | -0.12 (-0.25 to +0.01) | -0.32 (-0.48 to -0.16) |
+| Rotating (rest 0.8) | +0.31 | +0.80 | +1.53 |
+
+Negative result on the main regime: shrinkage hurts with drift, and more so as it strengthens, since the all-time rate is the stale signal drift invalidates. It helps only on rotating tours, where recency's long memory is diluted. A first attempt that shrank toward one shared tour-wide rate gave exactly 0.0 difference everywhere: that is a monotone transform of the probabilities, so it cannot change which songs are picked.
+
 ### Cold start: how much history is enough?
 
 Song overlap by number of earlier shows, 40 synthetic tours (`oracle/learning_curve.py`). With drift 0.7, columns are 2-4 / 5-9 / 10-19 / 20-35 shows:
@@ -424,6 +436,8 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 - [x] Naive floor baselines (repeat last show, unweighted last-5 window) across drift, stationary, rotating and cyclic regimes: repeating the last show is always worse than recency (-2 to -17 points); the last-5 window is within 0.4 points of recency on drift/stationary tours, +2.6 to +6.8 on rotating tours, -1.2 on noisy cyclic tours; shown on the site
 - [x] Cold-start learning curve: overlap by history size (2-4, 5-9, 10-19, 20-35 shows) over 40 tours; with drift, frequency falls from 76.9% to 69.7% as history grows while recency stays at 74-77%; shown on the site
 - [x] Change-point recency for abrupt setlist overhauls (new tour leg): restarts history after two low-overlap shows; +2.7 to +3.3 points over recency on every one of 40 shift tours, but only ~0.4 to 0.5 over auto-tuned decay, and ties recency without a shift; shown on the site
+
+- [x] Shrunk recency (decayed rate pulled toward each song's all-time rate): negative result, -0.2 to -0.7 points vs recency on drift tours (stronger shrinkage is worse), +0.3 to +1.5 on rotating tours; shrinking toward one shared rate is rank-invariant (exactly 0.0); shown on the site
 
 ## Config
 
