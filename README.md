@@ -386,6 +386,19 @@ Finding: a clear win where the structure exists, a tie where it does not. The ga
 
 This changes no predictions, so there is nothing to backtest: it is a presentation feature. The Gemini path is only unit-tested against a mock and has not been run against the real API.
 
+### Calendar-time decay (days off)
+
+Recency counts shows, so a three-week break costs nothing. `CalendarRecencyModel` halves a show's weight every h calendar days. Tested on 40 synthetic tours per row with irregular dates (1-day gaps, or 2-14 day breaks for 30% or 60% of gaps), where setlist drift follows either the calendar or the show count. Overlap difference vs show-count recency, points (95% interval over tours):
+
+| Regime | 2 days | 4 days | 8 days |
+|---|---|---|---|
+| Drift by calendar, 30% breaks | -0.38 (-0.80 to +0.03) | +0.03 (-0.32 to +0.37) | +0.29 (-0.01 to +0.56) |
+| Drift by calendar, 60% breaks | -0.49 (-0.87 to -0.14) | -0.19 (-0.56 to +0.15) | +0.09 (-0.29 to +0.42) |
+| Drift by show count, 30% breaks | -0.33 (-0.70 to +0.03) | -0.10 (-0.36 to +0.15) | -0.05 (-0.31 to +0.22) |
+| Drift by show count, 60% breaks | -0.70 (-1.05 to -0.34) | -0.34 (-0.70 to +0.01) | -0.01 (-0.32 to +0.29) |
+
+A tie at best: no half-life reliably beats show-count recency, and short half-lives are worse. Not evidence against the idea for real tours, where a break may coincide with a setlist change; the synthetic drift is gradual.
+
 ### Interactive explorer
 
 The site now has a "Try it" panel: sliders choose which show to predict and the recency decay, and the page shows the predicted setlist beside the real one with hits, misses and extras marked. It runs client-side from `oracle/explorer.js`, a port of `RecencyModel`. This changes no model, so there is no backtest number; the check is parity: `tests/test_explorer.py` runs the JS under node and requires the same setlist and probabilities (to 1e-12) as the Python model across several seeds, show indices and decays, including Python's round-half-to-even set length. Example from the page on the synthetic tour: show 35 at decay 0.85 recovers 8 of 10 songs; show 21 at decay 0.6 recovers 9 of 12.
@@ -438,6 +451,7 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 - [x] Change-point recency for abrupt setlist overhauls (new tour leg): restarts history after two low-overlap shows; +2.7 to +3.3 points over recency on every one of 40 shift tours, but only ~0.4 to 0.5 over auto-tuned decay, and ties recency without a shift; shown on the site
 
 - [x] Shrunk recency (decayed rate pulled toward each song's all-time rate): negative result, -0.2 to -0.7 points vs recency on drift tours (stronger shrinkage is worse), +0.3 to +1.5 on rotating tours; shrinking toward one shared rate is rank-invariant (exactly 0.0); shown on the site
+- [x] Calendar-time decay (half-life in days, for tours with days off): tie at best on synthetic gapped tours, best half-life +0.3 points (interval touches 0), short half-lives -0.4 to -0.7; shown on the site
 
 ## Config
 
