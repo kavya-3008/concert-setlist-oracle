@@ -399,6 +399,19 @@ Recency counts shows, so a three-week break costs nothing. `CalendarRecencyModel
 
 A tie at best: no half-life reliably beats show-count recency, and short half-lives are worse. Not evidence against the idea for real tours, where a break may coincide with a setlist change; the synthetic drift is gradual.
 
+### Probability quality: Brier and log loss, not just overlap
+
+Overlap only checks the top-k ranking, so two models can tie on picks while giving different probabilities. `oracle/probscore.py` scores every model's per-song play probability on each held-out show (Brier and clipped log loss) over 40 synthetic tours, paired on identical folds, with a bootstrap interval over tours. Differences vs recency (decay 0.85), times 1000, positive means worse:
+
+| Regime, metric | Freq. | Decay 0.7 | Decay 0.95 | Shrunk s=2 | Ensemble | Carry-over | Trend | Pooled carry-over |
+|---|---|---|---|---|---|---|---|---|
+| Drift, Brier (recency 0.199) | +19.9 | +8.7 | +8.1 | +1.5 | +3.1 | +4.3 | +5.1 | +0.4 (ties) |
+| Drift, log loss (recency 0.598) | +40.1 | +44.3 | +13.8 | +1.3 | +8.0 | +4.5 | +18.5 | -0.4 (ties) |
+| Stationary, Brier (recency 0.159) | +6.5 | +9.1 | +1.6 | -0.4 | +1.3 | -3.7 | +6.0 | +1.7 |
+| Stationary, log loss (recency 0.506) | +6.3 | +54.2 | -4.5 | -5.6 | +1.3 | -17.6 | +19.8 | +4.2 (ties) |
+
+With drift nothing reliably beats recency at 0.85 on either loss. Without drift, carry-over and shrinkage give better probabilities, and carry-over's Brier gain is the largest, even though it only tied recency on overlap there. So overlap hides some real differences in probability quality. All numbers are from synthetic tours and say nothing yet about real tours.
+
 ### Interactive explorer
 
 The site now has a "Try it" panel: sliders choose which show to predict and the recency decay, and the page shows the predicted setlist beside the real one with hits, misses and extras marked. It runs client-side from `oracle/explorer.js`, a port of `RecencyModel`. This changes no model, so there is no backtest number; the check is parity: `tests/test_explorer.py` runs the JS under node and requires the same setlist and probabilities (to 1e-12) as the Python model across several seeds, show indices and decays, including Python's round-half-to-even set length. Example from the page on the synthetic tour: show 35 at decay 0.85 recovers 8 of 10 songs; show 21 at decay 0.6 recovers 9 of 12.
@@ -452,6 +465,7 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 
 - [x] Shrunk recency (decayed rate pulled toward each song's all-time rate): negative result, -0.2 to -0.7 points vs recency on drift tours (stronger shrinkage is worse), +0.3 to +1.5 on rotating tours; shrinking toward one shared rate is rank-invariant (exactly 0.0); shown on the site
 - [x] Calendar-time decay (half-life in days, for tours with days off): tie at best on synthetic gapped tours, best half-life +0.3 points (interval touches 0), short half-lives -0.4 to -0.7; shown on the site
+- [x] Probability-quality leaderboard: Brier and log loss of every probability model over 40 tours (recency 0.85 is unbeaten with drift; carry-over and shrinkage win on stationary tours; shown on the site)
 
 ## Config
 
