@@ -8,6 +8,7 @@ from oracle.multitour import cyclic_sweep, rotation_sweep, shift_sweep
 from oracle.changepoint import ChangePointModel
 from oracle.shrunk import ShrunkRecencyModel
 from oracle.probscore import probability_scores
+from oracle.ranking import ranking_scores
 from oracle.trend import TrendModel
 from oracle.pooled import PooledCarryoverModel
 from oracle.calendar_decay import CalendarRecencyModel, gapped_scores
@@ -85,6 +86,12 @@ for _d in (0.7, 0.0):
         _sc = probability_scores(_PQ, range(700, 740), _m, drift=_d)
         _pq_src.append((f"{'Drift 0.7' if _d else 'Stationary'}, {_ml}", sum(_sc['Recency-weighted']) / 40, compare_across_tours(_sc, 'Recency-weighted')))
 pq_rows = ''.join(f"<tr><td>{escape(lbl)}</td><td>{ref:.3f}</td>" + ''.join(f"<td>{m[n]['diff']*1000:+.1f}</td>" for n in _pq_names) + "</tr>" for lbl, ref, m in _pq_src)
+_rk_src = []
+for _d in (0.7, 0.0):
+    for _m, _ml in (('ap', 'Average precision'), ('auc', 'ROC AUC')):
+        _sc = ranking_scores(_PQ, range(700, 740), _m, drift=_d)
+        _rk_src.append((f"{'Drift 0.7' if _d else 'Stationary'}, {_ml}", sum(_sc['Recency-weighted']) / 40, compare_across_tours(_sc, 'Recency-weighted')))
+rk_rows = ''.join(f"<tr><td>{escape(lbl)}</td><td>{ref:.3f}</td>" + ''.join(f"<td>{m[n]['diff']*100:+.2f}</td>" for n in _pq_names) + "</tr>" for lbl, ref, m in _rk_src)
 _LC_B = [(2, 4), (5, 9), (10, 19), (20, 35)]
 _LC_M = {'Frequency': SetlistModel, 'Recency-weighted': RecencyModel, 'Last 5 shows': LastKModel, 'Repeat last show': LastShowModel}
 lc_rows = ''.join(f"<tr><td>{'Drift 0.7' if _d else 'Stationary'}</td><td>{escape(n)}</td>" + ''.join(f"<td>{x:.1%}</td>" for x in v) + "</tr>" for _d in (0.7, 0.0) for n, v in learning_curve(_LC_M, range(100, 140), _LC_B, drift=_d).items())
@@ -208,6 +215,9 @@ a{{color:var(--acc)}}.note{{color:var(--mut);font-size:.88rem}}</style></head><b
 <p class="note">A negative result where it matters: on tours that drift, shrinkage only hurts, more so the stronger it is (-0.2 to -0.7 points), because the all-time rate is exactly the stale information drift makes misleading. It helps only on rotating tours, where recency's memory is diluted. Shrinking toward one shared rate instead cannot change the ranking at all (it is a monotone transform), which a check on 40 tours confirmed as exactly 0.0 difference.</p></div>
 <h2>Are the probabilities good, not just the picks? Brier and log loss</h2><div class="card"><p style="margin-top:0">Overlap only checks the top-k ranking. This scores every model's per-song play probability on every held-out show (lower loss is better). Reference column is the recency model's own loss; the other columns are the loss difference vs recency times 1000, so <b>positive means worse than recency</b>. Mean over 40 synthetic tours, paired on identical folds.</p><table><tr><th>Regime, metric</th><th>Recency loss</th>{''.join('<th>' + escape(n) + '</th>' for n in _pq_names)}</tr>{pq_rows}</table>
 <p class="note">With drift, no alternative beats recency at decay 0.85 on either loss (pooled carry-over ties). Without drift, carry-over and shrinkage have lower Brier, and a slower decay lowers log loss, so the probabilities improve in places where the top-k picks did not. Synthetic data only.</p></div>
+<h2>Do the models rank all candidate songs well? Average precision and AUC</h2><div class="card"><p style="margin-top:0">Overlap fixes the set size to the true length. This ranks every song seen so far by each model's probability and scores the ranking against what was played (higher is better). Reference column is the recency model's own score; the other columns are the score difference vs recency in percentage points, so <b>negative means worse than recency</b>. Mean over 40 synthetic tours, paired on identical folds.</p><table><tr><th>Regime, metric</th><th>Recency score</th>{''.join('<th>' + escape(n) + '</th>' for n in _pq_names)}</tr>{rk_rows}</table>
+<p class="note">Rankings agree with the other scoreboards: with drift nothing beats recency at 0.85 (decay 0.7 is +0.14 points on average precision, a tiny gain that wins on only 62% of tours), and slower decays and frequency lose clearly. Without drift only carry-over is better (+0.5 AP, +0.4 AUC). Synthetic tours only.</p></div>
+
 <h2>How much history is enough? Cold start</h2><div class="card"><p style="margin-top:0">Song overlap by the number of earlier shows available, averaged over 40 synthetic tours (every fold from the third show on).</p><table><tr><th>Tours</th><th>Model</th><th>2-4 shows</th><th>5-9</th><th>10-19</th><th>20-35</th></tr>{lc_rows}</table>
 <p class="note">With drift, plain frequency gets worse as history piles up (old shows dilute the recent rotation) while recency holds its level, so the recency advantage grows from under a point to about 7 points. Without drift all models are within a few points everywhere. History size is also tour position here (late shows have an encore and more songs), so compare models within a column, not columns with each other.</p></div>
 <h2>Where do the misses come from?</h2><div class="card"><p style="margin-top:0">The recency model recovers {ea['overlap']:.0%} of played songs (pooled over {ea['shows_scored']} shows). Only songs never played earlier are out of reach, and that caps recovery at {ea['ceiling']:.0%}; just {ea['unreachable_share']:.0%} of misses are of that kind. The rest are rotation errors: songs it knew about but left out.</p>
