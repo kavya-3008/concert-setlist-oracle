@@ -412,6 +412,19 @@ Overlap only checks the top-k ranking, so two models can tie on picks while givi
 
 With drift nothing reliably beats recency at 0.85 on either loss. Without drift, carry-over and shrinkage give better probabilities, and carry-over's Brier gain is the largest, even though it only tied recency on overlap there. So overlap hides some real differences in probability quality. All numbers are from synthetic tours and say nothing yet about real tours.
 
+### Ranking quality: average precision and AUC
+
+Overlap fixes the set size to the true length and Brier/log loss judge calibration; neither says how well a model orders *all* candidate songs. `oracle/ranking.py` ranks every song seen so far by each model's probability on each held-out show and scores it with average precision (AP) and ROC AUC (tied scores get no credit for list order). Over 40 synthetic tours, paired on identical folds, score difference vs recency (decay 0.85) in percentage points, with a bootstrap interval over tours:
+
+| Regime, metric | Recency | Freq. | Decay 0.7 | Decay 0.95 | Shrunk s=2 | Ensemble | Carry-over | Trend | Pooled carry-over |
+|---|---|---|---|---|---|---|---|---|---|
+| Drift, AP | 0.845 | -3.64 | +0.14 | -1.31 | -0.42 | -0.49 | -0.26 | -0.05 (ties) | -0.17 |
+| Drift, AUC | 0.724 | -5.35 | -0.02 (ties) | -2.47 | -0.61 | -0.66 | -0.92 | -0.19 (ties) | +0.02 (ties) |
+| Stationary, AP | 0.868 | -2.12 | -0.05 (ties) | -0.82 | -0.29 | -0.41 | +0.54 | -0.27 | -0.41 |
+| Stationary, AUC | 0.839 | -1.17 | -0.41 | -0.78 | -0.19 | -0.29 | +0.39 | -0.59 | -0.36 |
+
+The ranking view agrees with overlap and the probability losses. With drift nothing beats recency at 0.85 (decay 0.7 is +0.14 AP, interval +0.03 to +0.26, a tiny gain that wins on only 62% of tours), and frequency and slow decay lose clearly. Without drift only carry-over improves the ranking (+0.5 AP, +0.4 AUC, better on 70-82% of tours); shrinkage and the ensemble are slightly worse here, though they had better probabilities. No new model, and all numbers are from synthetic tours.
+
 ### Interactive explorer
 
 The site now has a "Try it" panel: sliders choose which show to predict and the recency decay, and the page shows the predicted setlist beside the real one with hits, misses and extras marked. It runs client-side from `oracle/explorer.js`, a port of `RecencyModel`. This changes no model, so there is no backtest number; the check is parity: `tests/test_explorer.py` runs the JS under node and requires the same setlist and probabilities (to 1e-12) as the Python model across several seeds, show indices and decays, including Python's round-half-to-even set length. Example from the page on the synthetic tour: show 35 at decay 0.85 recovers 8 of 10 songs; show 21 at decay 0.6 recovers 9 of 12.
@@ -466,6 +479,7 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 - [x] Shrunk recency (decayed rate pulled toward each song's all-time rate): negative result, -0.2 to -0.7 points vs recency on drift tours (stronger shrinkage is worse), +0.3 to +1.5 on rotating tours; shrinking toward one shared rate is rank-invariant (exactly 0.0); shown on the site
 - [x] Calendar-time decay (half-life in days, for tours with days off): tie at best on synthetic gapped tours, best half-life +0.3 points (interval touches 0), short half-lives -0.4 to -0.7; shown on the site
 - [x] Probability-quality leaderboard: Brier and log loss of every probability model over 40 tours (recency 0.85 is unbeaten with drift; carry-over and shrinkage win on stationary tours; shown on the site)
+- [x] Ranking-quality leaderboard: average precision and ROC AUC of every probability model over 40 tours (agrees with overlap and the losses: recency 0.85 unbeaten with drift, only carry-over better without; shown on the site)
 
 ## Config
 
