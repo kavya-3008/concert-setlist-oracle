@@ -2,22 +2,43 @@
 
 [![tests](https://github.com/kavya-3008/concert-setlist-oracle/actions/workflows/tests.yml/badge.svg)](https://github.com/kavya-3008/concert-setlist-oracle/actions/workflows/tests.yml) · **[Live demo](https://kavya-3008.github.io/concert-setlist-oracle/)**
 
-Predict tonight's setlist from a tour's past shows, and guess which "surprise song" might show up.
+**Can you predict what a band will play tonight from the shows before it?** This project tries, using only the earlier shows of the same tour.
 
-Tours are surprisingly regular: most artists play a core set every night and rotate a handful of slots.
-This project models that structure, starting with a transparent baseline and growing toward sequence models and LLM-written explanations.
+## What was found on a real tour
+
+We took the real setlists of The 1975's *Still... At Their Very Best* tour (63 shows, 2023-09-26 to 2024-03-24) and, for every show after the fifth, asked each method to guess the songs using only the shows before it. The score, "songs recovered", is the share of the songs the band actually played that were on our list (the list is as long as the real setlist).
+
+- The 1975 play almost the same show every night, so every method does well: 83% to 89% of songs recovered.
+- **Nothing beat simply repeating the previous night's setlist (88.8%).** Choosing how fast to forget old shows from the past shows alone is statistically tied with it (88.4%, difference -0.4 points, 95% range -1.1 to +0.2). A learned blend is also tied (88.0%). Every other method is reliably a little worse (1.4 to 2.2 points), and counting all shows of the tour equally is worst (83.2%, 5.6 points behind).
+- This differs from the made-up band, where repeating the last show was always the worst naive choice. A real tour's setlist is much stickier than the synthetic one, so what looked like a gain from recency weighting on synthetic data mostly disappears: on the real tour recency with a fixed speed is 2.2 points *behind* just repeating the last show.
+- The extra ideas (carry-over from last night, song-to-song order, blends) did not help on real data either. Song-to-song order picks exactly the same songs as plain recency; it only changes the order, where it scored worse (92.7% vs 97.5% of song pairs in the right order).
+- One caveat: this is one tour by one band, 58 scored shows, and shows from the same leg are not independent. These results say nothing about bands that rotate their sets more.
+
+The [demo page](https://kavya-3008.github.io/concert-setlist-oracle/) opens with one real show (prediction beside what was played, each song marked hit or miss) and the full real-tour comparison.
+
+## What was built
+
+- A backtest that predicts each show from only the earlier ones, so nothing leaks from the future.
+- Several simple prediction methods to compare (repeat the last show, recent shows count more, blends, and others).
+- Offline tools and tests; `data/real/the_1975.json` is the saved real tour, so tests and the site never touch the network.
+- A large set of experiments on a *synthetic* (made-up) band, kept further down. They are not evidence about real tours.
+
+Setlist data from [setlist.fm](https://www.setlist.fm). The saved tour was fetched 2026-12-30 with `scripts/fetch_real.py` (cleaning only: keeps one tour, drops shows under 20 songs, tape intros and duplicates). The API key is read from the environment and never stored.
 
 ## Quickstart
 
 ```bash
 python3 -m pip install -r requirements.txt
-python3 -m oracle.cli data/sample_tour.json
 python3 -m pytest
+PYTHONPATH=. python3 scripts/build_site.py   # rebuilds docs/index.html
+python3 -m oracle.cli data/sample_tour.json  # synthetic demo tour
 ```
 
 `data/sample_tour.json` is **synthetic** (a fictional band) so the project runs offline.
 
-## Findings so far (synthetic tour with drift)
+## Synthetic-tour experiments (made-up band; not evidence about real tours)
+
+### Model comparison on the synthetic tour with drift
 
 | Model | Songs recovered | Order accuracy |
 |---|---|---|
@@ -456,8 +477,17 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 
 ## Roadmap
 
+Plan for depth with real data, not more models on synthetic data:
+
+- [x] 1. Real data: The 1975, *Still... At Their Very Best* (63 shows) saved in `data/real/the_1975.json`
+- [x] 2. Real results: backtest on the real tour (repeating the last show wins; tuned recency ties it)
+- [x] 3. Demo page rebuilt around the real tour; synthetic material moved to a labelled section
+- [x] 4. README rewritten in plain language
+- [ ] 5. Add one more real artist the owner has seen live (Harry Styles, then Sabrina Carpenter, then The Weeknd) and compare tours
+
+Done earlier (all on synthetic data, so treat the conclusions as untested on real tours):
+
 - [x] Baseline frequency/position model + backtest
-- [ ] Fetch real tours from the setlist.fm API
 - [x] Recency-weighted probabilities (tours drift)
 - [x] Markov ordering model, compared in the backtest (does not beat the baseline on synthetic data)
 - [x] Calibration: reliability bins and Brier score

@@ -41,6 +41,7 @@ from oracle.stacked import StackedModel
 from oracle.surprise import RANKERS, recency_ranking, surprise_backtest
 from oracle.trend import TrendModel
 from oracle.tuning import TunedRecencyModel
+from oracle.real import CREDIT, REAL_MODELS, load_real, real_backtest, typical_show
 
 ROOT = Path(__file__).resolve().parent.parent
 shows = load_shows(ROOT / "data/sample_tour.json")
@@ -171,12 +172,27 @@ $('ex-load').onclick=()=>loadText($('ex-text').value);
 $('ex-reset').onclick=()=>{$('ex-err').textContent='';setTour(DEMO,false);};
 $('ex-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{$('ex-text').value=rd.result;loadText(rd.result);};rd.readAsText(f);};
 render();</script>"""
+# ---- real tour (The 1975, saved from setlist.fm) ----
+real = load_real(ROOT / "data/real/the_1975.json")
+real_shows = real["shows"]
+real_rows_src = real_backtest(real_shows)
+_TUNED = "Recent shows count more (decay chosen from past shows only)"
+ex = typical_show(real_shows, REAL_MODELS[_TUNED])
+_by = {r["model"]: r for r in real_rows_src}
+_ex_pred = ''.join(f"<li>{'&#10003;' if h else '&#10007;'} {escape(s)} <span class=\"note\">{'played' if h else 'not played'}</span></li>" for s, h in ex["predicted"])
+_ex_act = ''.join(f"<li>{'&#10003;' if h else '&#10007;'} {escape(s)} <span class=\"note\">{'we had it' if h else 'we missed it'}</span></li>" for s, h in ex["actual"])
+_short = {"Repeat the last show": "Repeat the last show", _TUNED: "Recent shows count more", "Songs played most in the last 5 shows": "Songs played most in the last 5 shows", "Recent shows count more (fixed decay)": "Recent shows count more (fixed speed)", "Most played over the whole tour so far": "Most played over the whole tour so far"}
+top_rows = ''.join(f"<tr><td>{escape(lbl)}</td><td>{_by[k]['overlap']:.1%}</td></tr>" for k, lbl in _short.items())
+full_rows = ''.join(f"<tr><td>{escape(r['model'])}</td><td>{r['overlap']:.1%}</td>" + ("<td>(reference)</td><td></td>" if 'diff' not in r else f"<td>{r['diff']*100:+.1f} ({r['lo']*100:+.1f} to {r['hi']*100:+.1f})</td><td>{'yes' if r['significant'] else 'no'}</td>") + "</tr>" for r in real_rows_src)
+_n_scored = real_rows_src[0]["shows_scored"]
+_ex_n = len(ex["actual"])
+
 html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Concert Setlist Oracle</title><style>
 :root{{--bg:#fbf8f3;--fg:#1d1b19;--mut:#6b655d;--acc:#c2410c;--card:#fff;--line:#e8e1d6}}
 @media(prefers-color-scheme:dark){{:root{{--bg:#16130f;--fg:#f3ede4;--mut:#a39a8c;--acc:#fb923c;--card:#1f1b16;--line:#33291f}}}}
 *{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}}
-main{{max-width:880px;margin:0 auto;padding:40px 16px 72px}}h1{{font-size:2.2rem;margin:0 0 6px}}h2{{margin:36px 0 12px}}
+main{{max-width:880px;margin:0 auto;padding:40px 16px 72px}}h1{{font-size:2.2rem;margin:0 0 6px}}h2{{margin:36px 0 12px}}h3{{margin:0 0 8px;font-size:1rem}}
 .lede{{color:var(--mut);max-width:60ch}}.grid{{display:grid;grid-template-columns:1fr 1fr;gap:16px}}
 @media(max-width:640px){{.grid{{grid-template-columns:1fr}}}}
 .card{{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 22px}}
@@ -184,13 +200,23 @@ ol,ul{{margin:0;padding-left:22px}}li{{padding:2px 0}}.stat{{font-size:2.4rem;fo
 table{{width:100%;border-collapse:collapse;font-size:.92rem}}td,th{{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}}
 .bar{{height:8px;background:var(--line);border-radius:4px;min-width:120px}}.bar span{{display:block;height:100%;background:var(--acc);border-radius:4px}}
 a{{color:var(--acc)}}.note{{color:var(--mut);font-size:.88rem}}</style></head><body><main>
-<h1>Concert Setlist Oracle</h1>
-<p class="lede">Tours are more regular than they look: a core set every night, plus a few rotating slots. This predicts the next setlist from past shows and flags which songs are "due" as a surprise.</p>
-<p class="note">Demo data is a synthetic tour by a fictional band ({len(shows)} shows). <a href="https://github.com/kavya-3008/concert-setlist-oracle">Source on GitHub</a>.</p>
-<div class="grid"><div class="card"><h2 style="margin-top:0">Predicted setlist</h2><ol>{setlist}</ol></div>
-<div><div class="card"><h2 style="margin-top:0">Surprise candidates</h2><ul>{surprise}</ul></div>
-<div class="card" style="margin-top:16px"><h2 style="margin-top:0">Best backtest</h2><div class="stat">{max(r['overlap'] for r in res.values()):.0%}</div>
-<p class="note" style="margin:0">of each real setlist recovered, predicting every show from only the shows before it.</p></div></div></div>
+<h1>Can you predict tonight's setlist?</h1>
+<p class="lede">Can you predict what The 1975 will play tonight from the shows before it? We tested that on a real tour: {len(real_shows)} shows of <em>{escape(real['tour'])}</em>, {real_shows[0].date} to {real_shows[-1].date}.</p>
+<div class="card"><h2 style="margin-top:0">One real show: {escape(ex['city'])}, {ex['date']}</h2>
+<p style="margin-top:0">We pretended it was the afternoon of the show and gave the program only the earlier shows of the tour. It picked the {_ex_n} songs it thought most likely (the real show had {_ex_n}). Then we compared with what the band actually played. This is a typical night for the program, not the best or the worst: it matched {ex['overlap']:.0%} of the songs.</p>
+<div class="grid"><div><h3>What we predicted</h3><ol>{_ex_pred}</ol></div><div><h3>What was actually played</h3><ol>{_ex_act}</ol></div></div></div>
+<h2>How well does it work?</h2>
+<p>Pretty well, but not better than a simple trick. Over the {_n_scored} shows we could test (the first 5 are used only as history), the program had on average {_by[_TUNED]['overlap']:.0%} of each night's songs on its list. "Songs recovered" means: of the songs the band really played, the share we had on our list. Just repeating the previous night's setlist scores {_by['Repeat the last show']['overlap']:.0%}, which is as good, within the noise. The 1975 play almost the same show every night, so the real news is how little there is to predict: the few songs that change are the hard part. Counting every show of the tour equally is clearly worse ({_by['Most played over the whole tour so far']['overlap']:.0%}), probably because the set drifts a little over the months, so older shows are a worse guide.</p>
+<div class="card"><table><tr><th>Method</th><th>Songs recovered</th></tr>{top_rows}</table></div>
+<p class="note">Data: {CREDIT} (<a href="https://www.setlist.fm">setlist.fm</a>), fetched {real['date_fetched']}; shows with fewer than 20 songs (festival slots, incomplete lists) were left out. <a href="https://github.com/kavya-3008/concert-setlist-oracle">Source on GitHub</a>.</p>
+<h2>All methods tried on the real tour</h2><div class="card"><table><tr><th>Method</th><th>Songs recovered</th><th>Difference from repeating the last show, in points (95% range)</th><th>Clearly different?</th></tr>{full_rows}</table>
+<p class="note">"95% range" is a bootstrap over the shows: if it includes 0, the gap could be luck. Adding song-to-song order did not change which songs were picked, so it ties the plain recency method on songs recovered.</p></div>
+<h2>Experiments on a made-up band (synthetic data)</h2>
+<p class="note">Everything below uses a <strong>synthetic</strong> tour by a fictional band ({len(shows)} shows) or randomly generated tours, built to test ideas offline. It is not real data and the numbers here should not be read as how the models do on real tours. The real-tour results are above.</p>
+<div class="grid"><div class="card"><h2 style="margin-top:0">Predicted setlist (synthetic band)</h2><ol>{setlist}</ol></div>
+<div><div class="card"><h2 style="margin-top:0">Surprise candidates (synthetic band)</h2><ul>{surprise}</ul></div>
+<div class="card" style="margin-top:16px"><h2 style="margin-top:0">Best backtest (synthetic)</h2><div class="stat">{max(r['overlap'] for r in res.values()):.0%}</div>
+<p class="note" style="margin:0">of each synthetic setlist recovered, predicting every show from only the shows before it.</p></div></div></div>
 <h2>Why these picks?</h2><div class="card"><table><tr><th>Song</th><th>Chance</th><th>Evidence</th></tr>{why_rows}</table>
 <p class="note">Written from the tour's own counts. An optional Gemini explainer can rephrase the same evidence when a key is set; it is not used on this page.</p></div>
 {explorer}
