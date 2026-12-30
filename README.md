@@ -425,6 +425,21 @@ Overlap fixes the set size to the true length and Brier/log loss judge calibrati
 
 The ranking view agrees with overlap and the probability losses. With drift nothing beats recency at 0.85 (decay 0.7 is +0.14 AP, interval +0.03 to +0.26, a tiny gain that wins on only 62% of tours), and frequency and slow decay lose clearly. Without drift only carry-over improves the ranking (+0.5 AP, +0.4 AUC, better on 70-82% of tours); shrinkage and the ensemble are slightly worse here, though they had better probabilities. No new model, and all numbers are from synthetic tours.
 
+### Conformal shortlists: promise a recall instead of a size
+
+`oracle/shortlist.py` picks a target recall (80%, 90%, 95%) and sets the probability cut-off from the recency model's own earlier walk-forward folds (split-conformal quantile, no look-ahead). Recall counts songs already seen on the tour. Mean over 40 synthetic tours (seeds 800-839):
+
+| Tours | Target | Achieved recall | Shortlist size | Top-k recall, same size |
+|---|---|---|---|---|
+| Drift 0.7 | 80% | 81.4% | 11.5 | 81.3% |
+| Drift 0.7 | 90% | 91.9% | 13.6 | 91.8% |
+| Drift 0.7 | 95% | 96.4% | 14.7 | 96.0% |
+| Stationary | 80% | 82.3% | 8.9 | 83.2% |
+| Stationary | 90% | 90.5% | 10.6 | 90.7% |
+| Stationary | 95% | 94.8% | 13.0 | 94.8% |
+
+The coverage promise holds (within about 1.5 points, slightly conservative with drift). It is not a better ranking: a fixed top-k of the same average length recalls the same amount (within 1 point), so the value is knowing how long the list must be, not extra hits. Synthetic data only.
+
 ### Interactive explorer
 
 The site now has a "Try it" panel: sliders choose which show to predict and the recency decay, and the page shows the predicted setlist beside the real one with hits, misses and extras marked. It runs client-side from `oracle/explorer.js`, a port of `RecencyModel`. This changes no model, so there is no backtest number; the check is parity: `tests/test_explorer.py` runs the JS under node and requires the same setlist and probabilities (to 1e-12) as the Python model across several seeds, show indices and decays, including Python's round-half-to-even set length. Example from the page on the synthetic tour: show 35 at decay 0.85 recovers 8 of 10 songs; show 21 at decay 0.6 recovers 9 of 12.
@@ -480,6 +495,7 @@ The site now has a "Try it" panel: sliders choose which show to predict and the 
 - [x] Calendar-time decay (half-life in days, for tours with days off): tie at best on synthetic gapped tours, best half-life +0.3 points (interval touches 0), short half-lives -0.4 to -0.7; shown on the site
 - [x] Probability-quality leaderboard: Brier and log loss of every probability model over 40 tours (recency 0.85 is unbeaten with drift; carry-over and shrinkage win on stationary tours; shown on the site)
 - [x] Ranking-quality leaderboard: average precision and ROC AUC of every probability model over 40 tours (agrees with overlap and the losses: recency 0.85 unbeaten with drift, only carry-over better without; shown on the site)
+- [x] Conformal shortlists: choose a target recall and set the probability cut-off from earlier folds; achieved recall lands within ~1.5 points of target on 40 tours, but ties a same-length top-k list (informative calibration, no ranking gain; shown on the site)
 
 ## Config
 
