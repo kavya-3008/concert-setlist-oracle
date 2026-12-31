@@ -186,6 +186,15 @@ top_rows = ''.join(f"<tr><td>{escape(lbl)}</td><td>{_by[k]['overlap']:.1%}</td><
 full_rows = ''.join(f"<tr><td>{escape(r['model'])}</td><td>{r['overlap']:.1%}</td>" + ("<td>(reference)</td><td></td>" if 'diff' not in r else f"<td>{r['diff']*100:+.1f} ({r['lo']*100:+.1f} to {r['hi']*100:+.1f})</td><td>{'yes' if r['significant'] else 'no'}</td>") + "</tr>" for r in real_rows_src)
 _n_scored = real_rows_src[0]["shows_scored"]
 _ex_n = len(ex["actual"])
+# second real artist: Harry Styles
+hs = load_real(ROOT / "data/real/harry_styles.json")
+hs_shows = hs["shows"]
+hs_rows = real_backtest(hs_shows)
+_hs_by = {r["model"]: r for r in hs_rows}
+cmp_rows = ''.join(
+    f"<tr><td>{escape(r['model'])}</td><td>{_by[r['model']]['overlap']:.1%}</td><td>{r['overlap']:.1%}</td></tr>" for r in hs_rows)
+_hs_long = sum(len(s.songs) for s in hs_shows) / len(hs_shows)
+_t_long = sum(len(s.songs) for s in real_shows) / len(real_shows)
 
 html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Concert Setlist Oracle</title><style>
@@ -211,6 +220,10 @@ a{{color:var(--acc)}}.note{{color:var(--mut);font-size:.88rem}}</style></head><b
 <p class="note">Data: {CREDIT} (<a href="https://www.setlist.fm">setlist.fm</a>), fetched {real['date_fetched']}; shows with fewer than 20 songs (festival slots, incomplete lists) were left out. <a href="https://github.com/kavya-3008/concert-setlist-oracle">Source on GitHub</a>.</p>
 <h2>All methods tried on the real tour</h2><div class="card"><table><tr><th>Method</th><th>Songs recovered</th><th>Difference from repeating the last show, in points (95% range)</th><th>Clearly different?</th></tr>{full_rows}</table>
 <p class="note">"95% range" is a bootstrap over the shows: if it includes 0, the gap could be luck. Adding song-to-song order did not change which songs were picked, so it ties the plain recency method on songs recovered.</p></div>
+<h2>A second real tour: Harry Styles</h2>
+<p>To check the result is not just about one band, we ran the same test on Harry Styles' <em>{escape(hs['tour'])}</em>: {len(hs_shows)} shows, {hs_shows[0].date} to {hs_shows[-1].date}, about {_hs_long:.0f} songs a night (The 1975: about {_t_long:.0f}). Same rules: each show is predicted from only the earlier ones. Songs recovered is the share of the songs really played that were on our list.</p>
+<div class="card"><table><tr><th>Method</th><th>The 1975</th><th>Harry Styles</th></tr>{cmp_rows}</table></div>
+<p>Both tours are very repetitive, so everything that looks at recent shows scores above 94%. Two findings carry over: counting every show of the tour equally is clearly the worst ({_hs_by['Most played over the whole tour so far']['overlap']:.0%} for Harry Styles), and blending old shows in with a learned weighting or a fixed speed does not beat simpler ideas. One finding changes: on The 1975 nothing beat repeating the last show, but on Harry Styles the decay chosen from past shows ({_hs_by[_TUNED]['overlap']:.1%} vs {_hs_by['Repeat the last show']['overlap']:.1%}) and the "plus last night's songs" idea ({_hs_by["Recent shows count more, plus last night's songs"]['overlap']:.1%}) edge it out by under one point. That gap is small, with a 95% range that only just clears zero, over a single tour, so treat it as a hint, not a rule. Harry Styles' list was cleaned to shows with at least 16 songs, since his full shows run 17 to 21 songs. Data: {CREDIT} (<a href="https://www.setlist.fm">setlist.fm</a>), fetched {hs['date_fetched']}.</p>
 <h2>Experiments on a made-up band (synthetic data)</h2>
 <p class="note">Everything below uses a <strong>synthetic</strong> tour by a fictional band ({len(shows)} shows) or randomly generated tours, built to test ideas offline. It is not real data and the numbers here should not be read as how the models do on real tours. The real-tour results are above.</p>
 <div class="grid"><div class="card"><h2 style="margin-top:0">Predicted setlist (synthetic band)</h2><ol>{setlist}</ol></div>

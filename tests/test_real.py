@@ -63,3 +63,20 @@ def test_clean_filters_tour_short_sets_tape_and_dupes():
     out = mod.clean(raw, "T")
     assert [s["date"] for s in out] == ["2024-01-01", "2024-01-02"]
     assert "Intro" not in out[0]["songs"] and len(out[0]["songs"]) == 20
+
+
+def test_second_artist_saved_and_credited():
+    d = load_real(ROOT / "data/real/harry_styles.json")
+    assert d["artist"] == "harry_styles" and "setlist.fm" in d["source"] and d["date_fetched"]
+    assert len(d["shows"]) >= 100
+    dates = [s.date for s in d["shows"]]
+    assert dates == sorted(dates) and len(set((s.date, s.city) for s in d["shows"])) == len(dates)
+    assert all(len(s.songs) >= 16 for s in d["shows"])
+
+
+def test_second_artist_backtest_reproducible_subset():
+    from oracle.naive import LastShowModel
+    from oracle.recency import RecencyModel
+    shows = load_real(ROOT / "data/real/harry_styles.json")["shows"][:40]
+    rows = real_backtest(shows, {"last": LastShowModel, "recency": RecencyModel})
+    assert rows[0]["shows_scored"] == 35 and all(0.5 < r["overlap"] <= 1 for r in rows)
