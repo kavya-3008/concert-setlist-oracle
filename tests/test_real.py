@@ -80,3 +80,11 @@ def test_second_artist_backtest_reproducible_subset():
     shows = load_real(ROOT / "data/real/harry_styles.json")["shows"][:40]
     rows = real_backtest(shows, {"last": LastShowModel, "recency": RecencyModel})
     assert rows[0]["shows_scored"] == 35 and all(0.5 < r["overlap"] <= 1 for r in rows)
+
+
+def test_saved_sabrina_carpenter_tour_is_real_and_backtests():
+    d = load_real(ROOT / "data/real/sabrina_carpenter.json")
+    assert d["artist"] == "sabrina_carpenter" and "setlist.fm" in d["source"] and d["date_fetched"]
+    assert len(d["shows"]) >= 20 and all(len(s.songs) >= 19 for s in d["shows"])
+    by = {r["model"]: r["overlap"] for r in real_backtest(d["shows"])}
+    assert by["Repeat the last show"] > by["Most played over the whole tour so far"]
