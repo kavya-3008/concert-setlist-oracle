@@ -14,18 +14,18 @@ We took the real setlists of The 1975's *Still... At Their Very Best* tour (63 s
 - The extra ideas (carry-over from last night, song-to-song order, blends) did not help on real data either. Song-to-song order picks exactly the same songs as plain recency; it only changes the order, where it scored worse (92.7% vs 97.5% of song pairs in the right order).
 - One caveat: this is one tour by one band, 58 scored shows, and shows from the same leg are not independent. These results say nothing about bands that rotate their sets more.
 
-## A second real tour: Harry Styles
+## Two more real tours: Harry Styles and Sabrina Carpenter
 
-Same test on Harry Styles' *Love on Tour* (169 shows, 2021-09-04 to 2023-07-22, about 19 songs a night; cleaned to shows with at least 16 songs, since his full shows run 17 to 21 songs). Songs recovered, same method as above:
+Same test on Harry Styles' *Love on Tour* (169 shows, 2021-09-04 to 2023-07-22, about 19 songs a night; cleaned to shows with at least 16 songs) and Sabrina Carpenter's *Short n' Sweet Tour* (70 shows, 2024-09-23 to 2025-11-23, about 21 songs a night; cleaned to shows with at least 19 songs). Songs recovered, same method as above:
 
-| Method | The 1975 | Harry Styles |
-|---|---|---|
-| Repeat the last show | 88.8% | 95.2% |
-| Recent shows count more (decay chosen from past shows) | 88.4% | 96.0% |
-| Recent shows count more, plus last night's songs | 86.8% | 96.2% |
-| Most played over the whole tour so far | 83.2% | 79.5% |
+| Method | The 1975 | Harry Styles | Sabrina Carpenter |
+|---|---|---|---|
+| Repeat the last show | 88.8% | 95.2% | 92.6% |
+| Recent shows count more (decay chosen from past shows) | 88.4% | 96.0% | 92.1% |
+| Recent shows count more, plus last night's songs | 86.8% | 96.2% | 93.1% |
+| Most played over the whole tour so far | 83.2% | 79.5% | 88.2% |
 
-What carries over: counting the whole tour equally is clearly worst on both, and the other extra ideas (blends, song-to-song order) never clearly beat simple recency. What differs: on The 1975 nothing beat repeating the last show, but on Harry Styles the tuned recency (+0.8 points, 95% range +0.1 to +1.4) and the last-night variant (+0.9, range 0.0 to +1.7) edge it out. Those gaps are under one point on a single tour, so treat them as a hint. The full table for both tours is on the demo page.
+What carries over: counting the whole tour equally is clearly worst on all three, and blends and song-to-song order never clearly beat simple recency. What differs: on The 1975 and Sabrina Carpenter nothing is clearly better than repeating the last show (her best, "plus last night's songs", is +0.5 points with a 95% range of -0.5 to +1.5, so a tie), while on Harry Styles the tuned recency (+0.8 points, range +0.1 to +1.4) and the last-night variant (+0.9, range 0.0 to +1.7) edge it out. Those gaps are under one point, so treat them as hints. The full table is on the demo page.
 
 The [demo page](https://kavya-3008.github.io/concert-setlist-oracle/) opens with one real show (prediction beside what was played, each song marked hit or miss) and the full real-tour comparison.
 
@@ -497,7 +497,8 @@ Plan for depth with real data, not more models on synthetic data:
 - [x] 3. Demo page rebuilt around the real tour; synthetic material moved to a labelled section
 - [x] 4. README rewritten in plain language
 - [x] 5. Second real artist: Harry Styles, *Love on Tour*, compared with The 1975
-- [ ] 6. Next artists: Sabrina Carpenter, then The Weeknd
+- [x] 6. Third real artist: Sabrina Carpenter, *Short n' Sweet Tour* (ties the last-show baseline, like The 1975)
+- [ ] 7. Next artist: The Weeknd
 
 Done earlier (all on synthetic data, so treat the conclusions as untested on real tours):
 
